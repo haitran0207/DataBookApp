@@ -1,0 +1,9 @@
+{
+  "name": "databook-android-kit",
+  "version": "1.0.0",
+  "description": "Bộ công cụ phát triển, thiết kế Material You UI/UX, kiểm thử tự động và đồng bộ Implementation Plans cho ứng dụng đọc sách Android DataBookApp (Kotlin 2.2, Jetpack Compose, Clean Architecture MVI, Room, Cloud Sync).",
+  "author": {
+    "name": "HaiTT"
+  }
+}
+
