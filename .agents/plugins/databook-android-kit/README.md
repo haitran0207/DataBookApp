@@ -9,5 +9,5 @@ Plugin đóng gói trọn bộ quy tắc (Rules), kỹ năng phát triển Andro
    - `databook-architect.md`: Chuyên gia Kiến trúc Android Kotlin 2.2, Clean Architecture MVI, Room DB, Document Parsers & Cloud Sync.
    - `mobile-uiux-designer.md`: Chuyên gia Thiết kế Giao diện & Trải nghiệm Đọc sách Di động (Material You, Reader Typography & Color Presets).
    - `automation-tester.md`: Chuyên gia Kiểm thử Tự động hóa Gradle JUnit & Regression Suite `AutomationTest/BookManageSystems`.
-   - `databook-plan-reviewer.md`: Chuyên gia Kiểm toán và Đồng bộ Implementation Plans (`BookManage.md`, `READER_SYSTEM.md`, `TECHNICAL_GUIDE.md`).
+   - `implementation-plan-auditor.md`: Chuyên gia Kiểm toán và Đồng bộ Implementation Plans (`BookManage.md`, `READER_SYSTEM.md`, `TECHNICAL_GUIDE.md`).
 

@@ -1,5 +1,5 @@
 ---
-name: databook-plan-reviewer
+name: implementation-plan-auditor
 description: >-
   Chuyên gia Kiểm toán và Đồng bộ Implementation Plans cho DataBookApp: tự động phát hiện thay đổi
   khi thêm màn hình MVI, cập nhật luồng Cloud Sync (DataEngineerApiClient), Room Database schema
@@ -27,3 +27,4 @@ Khi có bất kỳ tính năng mới, thay đổi luồng MVI (`State`, `Event`,
 
 ## Quy tắc bắt buộc
 - Luôn đối chiếu code thực tế trong `app/src/main/java/ua/acclorite/book_story/` với tài liệu để phát hiện mọi điểm lệch (Documentation Drift) và cập nhật chính xác 100%.
+
