@@ -61,6 +61,8 @@ class ConnectModel @Inject constructor(
         val email = connectPreferences.getEmail()
         val fullName = connectPreferences.getFullName()
         val userId = connectPreferences.getUserId()
+        val avatarUrl = connectPreferences.getAvatarUrl()
+        val authProvider = connectPreferences.getAuthProvider()
 
         _state.update {
             it.copy(
@@ -70,7 +72,9 @@ class ConnectModel @Inject constructor(
                 username = username,
                 email = email,
                 fullName = fullName,
-                userId = userId
+                userId = userId,
+                avatarUrl = avatarUrl,
+                authProvider = authProvider
             )
         }
 
@@ -252,13 +256,18 @@ class ConnectModel @Inject constructor(
                 val firstName = user?.firstName
                 val lastName = user?.lastName
 
+                val avatarUrl = user?.avatarUrl
+                val authProvider = user?.authProvider ?: "LOCAL"
+
                 connectPreferences.saveSession(
                     token = token,
                     userId = userId,
                     username = username,
                     email = email,
                     firstName = firstName,
-                    lastName = lastName
+                    lastName = lastName,
+                    avatarUrl = avatarUrl,
+                    authProvider = authProvider
                 )
 
                 _state.update {
@@ -269,6 +278,8 @@ class ConnectModel @Inject constructor(
                         email = email,
                         fullName = connectPreferences.getFullName(),
                         userId = userId,
+                        avatarUrl = avatarUrl,
+                        authProvider = authProvider,
                         loginPassword = "",
                         serverStatus = ServerStatus.CONNECTED,
                         serverStatusMessage = "Connected to ${it.serverUrl}"

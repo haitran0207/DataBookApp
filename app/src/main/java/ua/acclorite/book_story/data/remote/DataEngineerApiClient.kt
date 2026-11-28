@@ -154,6 +154,168 @@ class DataEngineerApiClient @Inject constructor() {
         }
     }
 
+    suspend fun socialLogin(
+        baseUrl: String,
+        req: ua.acclorite.book_story.data.remote.model.SocialLoginRequest
+    ): Result<AuthenticationDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = "auth-api/oauth2/${req.provider.lowercase()}"
+            val urlStr = normalizeUrl(baseUrl, endpoint)
+            logI(TAG, "Social login [$urlStr] for provider ${req.provider}")
+
+            val url = URL(urlStr)
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 12000
+            connection.readTimeout = 12000
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.doOutput = true
+
+            val bodyJson = json.encodeToString(req)
+            connection.outputStream.use { os ->
+                os.write(bodyJson.toByteArray())
+            }
+
+            val responseCode = connection.responseCode
+            val stream: InputStream = if (responseCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream ?: throw Exception("HTTP error $responseCode")
+            }
+
+            val responseBody = stream.bufferedReader().use { it.readText() }
+            logI(TAG, "Social login response [$responseCode]: $responseBody")
+
+            if (responseCode in 200..299) {
+                val parsed = json.decodeFromString<AuthResponseDto<AuthenticationDto>>(responseBody)
+                parsed.data ?: throw Exception(parsed.message ?: "Authentication failed (null data)")
+            } else {
+                val errorMsg = runCatching {
+                    val parsedErr = json.decodeFromString<AuthResponseDto<AuthenticationDto>>(responseBody)
+                    parsedErr.message
+                }.getOrNull() ?: "Social login failed ($responseCode)"
+                throw Exception(errorMsg)
+            }
+        }
+    }
+
+    suspend fun confirmValidateCode(
+        baseUrl: String,
+        req: ua.acclorite.book_story.data.remote.model.ConfirmValidateCodeRequest
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val urlStr = normalizeUrl(baseUrl, "auth-api/confirm-validate-code")
+            logI(TAG, "Confirming validate code at $urlStr for ${req.usernameOrEmail}")
+
+            val url = URL(urlStr)
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.doOutput = true
+
+            val bodyJson = json.encodeToString(req)
+            connection.outputStream.use { os ->
+                os.write(bodyJson.toByteArray())
+            }
+
+            val responseCode = connection.responseCode
+            val stream: InputStream = if (responseCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream ?: throw Exception("HTTP error $responseCode")
+            }
+
+            val responseBody = stream.bufferedReader().use { it.readText() }
+            if (responseCode in 200..299) {
+                val parsed = json.decodeFromString<AuthResponseDto<String>>(responseBody)
+                parsed.message ?: "Account verified successfully"
+            } else {
+                val errorMsg = runCatching {
+                    val parsedErr = json.decodeFromString<AuthResponseDto<String>>(responseBody)
+                    parsedErr.message
+                }.getOrNull() ?: "Verification failed ($responseCode)"
+                throw Exception(errorMsg)
+            }
+        }
+    }
+
+    suspend fun resendValidateCode(
+        baseUrl: String,
+        req: ua.acclorite.book_story.data.remote.model.ResendValidateCodeRequest
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val urlStr = normalizeUrl(baseUrl, "auth-api/resend-validate-code")
+            logI(TAG, "Resending validate code at $urlStr for ${req.usernameOrEmail}")
+
+            val url = URL(urlStr)
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.doOutput = true
+
+            val bodyJson = json.encodeToString(req)
+            connection.outputStream.use { os ->
+                os.write(bodyJson.toByteArray())
+            }
+
+            val responseCode = connection.responseCode
+            val stream: InputStream = if (responseCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream ?: throw Exception("HTTP error $responseCode")
+            }
+
+            val responseBody = stream.bufferedReader().use { it.readText() }
+            if (responseCode in 200..299) {
+                val parsed = json.decodeFromString<AuthResponseDto<String>>(responseBody)
+                parsed.message ?: "Verification code resent"
+            } else {
+                val errorMsg = runCatching {
+                    val parsedErr = json.decodeFromString<AuthResponseDto<String>>(responseBody)
+                    parsedErr.message
+                }.getOrNull() ?: "Failed to resend code ($responseCode)"
+                throw Exception(errorMsg)
+            }
+        }
+    }
+
+    suspend fun updateReadingProgress(
+        baseUrl: String,
+        token: String?,
+        req: ua.acclorite.book_story.data.remote.model.UpdateReadingProgressRequest
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val urlStr = normalizeUrl(baseUrl, "book-management/update-reading-progress")
+            val url = URL(urlStr)
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 8000
+            connection.readTimeout = 8000
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "application/json")
+            if (!token.isNullOrBlank()) {
+                val cleanToken = if (token.startsWith("Bearer ")) token else "Bearer $token"
+                connection.setRequestProperty("Authorization", cleanToken)
+            }
+            connection.doOutput = true
+
+            val bodyJson = json.encodeToString(req)
+            connection.outputStream.use { os ->
+                os.write(bodyJson.toByteArray())
+            }
+
+            val responseCode = connection.responseCode
+            responseCode in 200..299
+        }
+    }
+
     suspend fun getAllBooks(
         baseUrl: String,
         token: String?,

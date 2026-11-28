@@ -28,7 +28,10 @@ class ConnectPreferences @Inject constructor(
         private const val KEY_EMAIL = "email"
         private const val KEY_FIRST_NAME = "first_name"
         private const val KEY_LAST_NAME = "last_name"
+        private const val KEY_AVATAR_URL = "avatar_url"
+        private const val KEY_AUTH_PROVIDER = "auth_provider"
         private const val KEY_IS_LOGGED_IN = "is_logged_in"
+        private const val KEY_IS_GUEST_MODE = "is_guest_mode"
 
         // Default to local development server IP
         const val DEFAULT_SERVER_URL = "http://172.20.2.76:8082/data-api"
@@ -78,13 +81,31 @@ class ConnectPreferences @Inject constructor(
         return prefs.getBoolean(KEY_IS_LOGGED_IN, false) && !getAuthToken().isNullOrBlank()
     }
 
+    fun getAvatarUrl(): String? {
+        return prefs.getString(KEY_AVATAR_URL, null)
+    }
+
+    fun getAuthProvider(): String? {
+        return prefs.getString(KEY_AUTH_PROVIDER, "LOCAL")
+    }
+
+    fun isGuestMode(): Boolean {
+        return prefs.getBoolean(KEY_IS_GUEST_MODE, false)
+    }
+
+    fun setGuestMode(isGuest: Boolean) {
+        prefs.edit().putBoolean(KEY_IS_GUEST_MODE, isGuest).apply()
+    }
+
     fun saveSession(
         token: String,
         userId: Long?,
         username: String?,
         email: String?,
         firstName: String?,
-        lastName: String?
+        lastName: String?,
+        avatarUrl: String? = null,
+        authProvider: String? = null
     ) {
         prefs.edit()
             .putString(KEY_AUTH_TOKEN, token)
@@ -93,7 +114,10 @@ class ConnectPreferences @Inject constructor(
             .putString(KEY_EMAIL, email)
             .putString(KEY_FIRST_NAME, firstName)
             .putString(KEY_LAST_NAME, lastName)
+            .putString(KEY_AVATAR_URL, avatarUrl)
+            .putString(KEY_AUTH_PROVIDER, authProvider)
             .putBoolean(KEY_IS_LOGGED_IN, true)
+            .putBoolean(KEY_IS_GUEST_MODE, false)
             .apply()
         _isLoggedInFlow.value = true
     }
@@ -106,6 +130,8 @@ class ConnectPreferences @Inject constructor(
             .remove(KEY_EMAIL)
             .remove(KEY_FIRST_NAME)
             .remove(KEY_LAST_NAME)
+            .remove(KEY_AVATAR_URL)
+            .remove(KEY_AUTH_PROVIDER)
             .putBoolean(KEY_IS_LOGGED_IN, false)
             .apply()
         _isLoggedInFlow.value = false

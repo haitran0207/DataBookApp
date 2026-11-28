@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.collections.immutable.persistentListOf
 import ua.acclorite.book_story.R
+import ua.acclorite.book_story.data.local.preferences.ConnectPreferences
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.presentation.browse.BrowseModel
 import ua.acclorite.book_story.presentation.browse.BrowseScreen
@@ -31,6 +32,7 @@ import ua.acclorite.book_story.presentation.history.HistoryModel
 import ua.acclorite.book_story.presentation.history.HistoryScreen
 import ua.acclorite.book_story.presentation.library.LibraryModel
 import ua.acclorite.book_story.presentation.library.LibraryScreen
+import ua.acclorite.book_story.presentation.login.LoginScreen
 import ua.acclorite.book_story.presentation.navigator.NavigatorItem
 import ua.acclorite.book_story.presentation.navigator.StackEvent
 import ua.acclorite.book_story.presentation.settings.SettingsModel
@@ -54,6 +56,8 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var settings: SettingsManager
+    @Inject
+    lateinit var connectPreferences: ConnectPreferences
     private val settingsModel: SettingsModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -144,6 +148,7 @@ class MainActivity : AppCompatActivity() {
                     ) {
                         Navigator(
                             initialScreen = if (settings.showStartScreen.value) StartScreen
+                            else if (!connectPreferences.isLoggedIn() && !connectPreferences.isGuestMode()) LoginScreen
                             else LibraryScreen,
                             transitionSpec = { lastEvent ->
                                 when (lastEvent) {
@@ -164,7 +169,7 @@ class MainActivity : AppCompatActivity() {
                                     else -> it
                                 }
                             },
-                            backHandlerEnabled = { it != StartScreen }
+                            backHandlerEnabled = { it != StartScreen && it != LoginScreen }
                         ) { screen ->
                             when (screen) {
                                 LibraryScreen, HistoryScreen, BrowseScreen, ConnectScreen -> {

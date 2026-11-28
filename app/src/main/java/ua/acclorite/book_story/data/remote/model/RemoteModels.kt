@@ -26,11 +26,45 @@ data class RegisterRequest(
 
 @Serializable
 data class UserInfoDto(
+    val id: Long? = null,
     val userId: Long? = null,
     val username: String? = null,
     val email: String? = null,
     val firstName: String? = null,
-    val lastName: String? = null
+    val lastName: String? = null,
+    val avatarUrl: String? = null,
+    val authProvider: String? = null
+)
+
+@Serializable
+data class SocialLoginRequest(
+    val tokenOrCode: String,
+    val provider: String,
+    val redirectUri: String? = null
+)
+
+@Serializable
+data class ConfirmValidateCodeRequest(
+    val usernameOrEmail: String,
+    val validateCode: String
+)
+
+@Serializable
+data class ResendValidateCodeRequest(
+    val usernameOrEmail: String
+)
+
+@Serializable
+data class UpdateReadingProgressRequest(
+    val bookId: Long? = null,
+    val serverBookId: Long? = null,
+    val bookTitle: String? = null,
+    val currentChapter: Int = 0,
+    val totalChapters: Int = 0,
+    val progressPercentage: Float = 0f,
+    val scrollOffset: Int? = null,
+    val scrollIndex: Int? = null,
+    val lastReadTimestamp: Long = System.currentTimeMillis()
 )
 
 @Serializable

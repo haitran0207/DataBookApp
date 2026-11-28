@@ -562,4 +562,26 @@
     <string name="connect_server_url_hint">e.g. http://172.20.2.76:8082/data-api</string>
     <string name="connect_error_empty_credentials">Please enter username and password.</string>
 
+    <!-- Login & AuthSync Strings -->
+    <string name="login_screen">Account &amp; Cloud</string>
+    <string name="login_title">Welcome to Book\'s Story</string>
+    <string name="login_subtitle">Sign in to sync reading progress and remote library</string>
+    <string name="login_skip_btn">Skip &amp; Read Offline</string>
+    <string name="login_skip_desc">Continue without an account. You can sign in anytime in Settings or Connect.</string>
+    <string name="login_social_divider">or continue with</string>
+    <string name="login_google">Google</string>
+    <string name="login_facebook">Facebook</string>
+    <string name="login_github">GitHub</string>
+    <string name="login_verify_title">Verify Your Email</string>
+    <string name="login_verify_desc">Enter the 8-character verification code sent to %1$s</string>
+    <string name="login_verify_input_label">8-Character Verification Code</string>
+    <string name="login_btn_verify">Verify &amp; Activate Account</string>
+    <string name="login_btn_resend">Resend Code</string>
+    <string name="login_resend_cooldown">Resend in %1$ds</string>
+    <string name="login_back_to_register">Back to Register</string>
+    <string name="login_success">Logged in successfully!</string>
+    <string name="login_register_sent_code">Registration successful! A verification code has been sent to your email.</string>
+    <string name="login_guest_mode_active">Reading in offline guest mode</string>
+    <string name="connect_open_login_screen">More Sign-in Options &amp; Social Login</string>
+
 </resources>

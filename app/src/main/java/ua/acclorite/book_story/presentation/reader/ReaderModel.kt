@@ -37,6 +37,9 @@ import ua.acclorite.book_story.domain.model.reader.ReaderText.Chapter
 import ua.acclorite.book_story.domain.use_case.book.GetBookUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetChapterProgressUseCase
 import ua.acclorite.book_story.domain.use_case.book.GetTextUseCase
+import ua.acclorite.book_story.data.local.preferences.ConnectPreferences
+import ua.acclorite.book_story.data.remote.DataEngineerApiClient
+import ua.acclorite.book_story.data.remote.model.UpdateReadingProgressRequest
 import ua.acclorite.book_story.domain.use_case.book.UpdateBookUseCase
 import ua.acclorite.book_story.domain.use_case.history.GetHistoryForBookUseCase
 import ua.acclorite.book_story.presentation.history.HistoryScreen
@@ -59,7 +62,9 @@ class ReaderModel @Inject constructor(
     private val resumeReadAloudUseCase: ua.acclorite.book_story.domain.use_case.reader.ResumeReadAloudUseCase,
     private val setReadAloudSpeedUseCase: ua.acclorite.book_story.domain.use_case.reader.SetReadAloudSpeedUseCase,
     private val setReadAloudPitchUseCase: ua.acclorite.book_story.domain.use_case.reader.SetReadAloudPitchUseCase,
-    private val readAloudNotificationManager: ua.acclorite.book_story.data.service.ReadAloudNotificationManager
+    private val readAloudNotificationManager: ua.acclorite.book_story.data.service.ReadAloudNotificationManager,
+    private val connectPreferences: ConnectPreferences,
+    private val apiClient: DataEngineerApiClient
 ) : ViewModel() {
 
     private val mutex = Mutex()
@@ -585,6 +590,30 @@ class ReaderModel @Inject constructor(
 
             LibraryScreen.refreshListChannel.trySend(0)
             HistoryScreen.refreshListChannel.trySend(0)
+
+            if (connectPreferences.isLoggedIn()) {
+                val token = connectPreferences.getAuthToken()
+                val serverUrl = connectPreferences.getServerUrl()
+                if (!token.isNullOrBlank() && serverUrl.isNotBlank()) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            apiClient.updateReadingProgress(
+                                baseUrl = serverUrl,
+                                token = token,
+                                req = UpdateReadingProgressRequest(
+                                    bookTitle = _state.value.book.title,
+                                    progressPercentage = progress,
+                                    scrollIndex = index,
+                                    scrollOffset = offset,
+                                    lastReadTimestamp = System.currentTimeMillis()
+                                )
+                            )
+                        } catch (_: Exception) {
+                            // Non-blocking telemetry
+                        }
+                    }
+                }
+            }
         }
     }
 
