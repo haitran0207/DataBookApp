@@ -119,7 +119,11 @@ fun ConnectUserProfileCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         StyledText(
-                            text = "Connected to DataEngineer",
+                            text = if (!state.authProvider.isNullOrBlank() && state.authProvider != "LOCAL") {
+                                "Connected via ${state.authProvider.lowercase().replaceFirstChar { it.uppercase() }}"
+                            } else {
+                                "Connected to DataEngineer"
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color(0xFF00C853),
                                 fontWeight = FontWeight.Medium

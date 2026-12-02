@@ -29,6 +29,8 @@ data class ConnectState(
     val email: String? = null,
     val fullName: String? = null,
     val userId: Long? = null,
+    val avatarUrl: String? = null,
+    val authProvider: String? = null,
 
     // Auth Form State
     val authTab: AuthTab = AuthTab.LOGIN,

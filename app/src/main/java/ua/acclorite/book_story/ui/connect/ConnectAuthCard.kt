@@ -39,6 +39,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -64,7 +65,9 @@ import ua.acclorite.book_story.R
 import ua.acclorite.book_story.presentation.connect.AuthTab
 import ua.acclorite.book_story.presentation.connect.ConnectEvent
 import ua.acclorite.book_story.presentation.connect.ConnectState
+import ua.acclorite.book_story.presentation.login.LoginScreen
 import ua.acclorite.book_story.ui.common.components.common.StyledText
+import ua.acclorite.book_story.ui.navigator.LocalNavigator
 
 @Composable
 fun ConnectAuthCard(
@@ -73,6 +76,7 @@ fun ConnectAuthCard(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val navigator = LocalNavigator.current
     var loginPasswordVisible by remember { mutableStateOf(false) }
     var registerPasswordVisible by remember { mutableStateOf(false) }
 
@@ -406,6 +410,23 @@ fun ConnectAuthCard(
                         )
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedButton(
+                onClick = { navigator.push(LoginScreen) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                StyledText(
+                    text = stringResource(R.string.connect_open_login_screen),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                )
             }
         }
     }
