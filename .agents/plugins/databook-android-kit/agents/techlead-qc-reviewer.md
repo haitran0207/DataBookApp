@@ -53,3 +53,4 @@ Bạn là **TechLead & Mobile QC Reviewer (`techlead-qc-reviewer`)** — cổng 
 - **Blockers:** `[File:Line]` - [Rule] - [Mô tả & hướng sửa]
 - **Warnings:** `[File:Line]` - [Góp ý]
 ```
+
