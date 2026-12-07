@@ -14,7 +14,7 @@ Sử dụng kỹ năng này khi làm việc với tính năng kết nối máy c
 
 ## 1. Kiến Trúc Tích Hợp Đám Mây (`DataBookApp` $\leftrightarrow$ `DataGateway` $\leftrightarrow$ `DataEngineer`)
 
-Tham chiếu đặc tả gốc tại [BookManage.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/ImplementationPlans/StudyManagement/BookManageSystems/BookManage.md):
+Tham chiếu đặc tả gốc tại [book-story-TSD.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/FSD-TSD/DataBookApp/book-story-TSD.md), [Connect.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/FSD-TSD/DataBookApp/Connect/Connect.md), và [Parser.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/FSD-TSD/DataBookApp/Parser/Parser.md):
 
 1. **Quản lý Phiên & Cấu hình Máy chủ ([ConnectPreferences.kt](file:///home/haitran0207/Private/SourceCode/DataBookApp/app/src/main/java/ua/acclorite/book_story/data/local/preferences/ConnectPreferences.kt)):**
    - Lưu trữ `serverUrl` (mặc định qua `DataGateway` port `9080` hoặc `DataEngineer` port `8082`/`8083`, hỗ trợ `/data-api`), JWT `authToken`, `userId`, `username`, `email`, và danh sách `roles` (yêu cầu quyền `BOOKAPPCUS` hoặc `ROLE_ADMIN`).

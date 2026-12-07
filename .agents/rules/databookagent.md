@@ -18,16 +18,20 @@ description: Quy tắc kiến trúc Clean Architecture, Jetpack Compose (Materia
 
 ## 1. Liên Kết Tài Liệu Kiến Trúc & Kiểm Thử Tự Động (`DataDocuments` & Local Docs)
 
+> **Quy chuẩn Đường dẫn Dual-OS:** Xác định OS đang chạy trước khi đọc/ghi (`Ubuntu: /home/haitran0207/Private/SourceCode/` | `macOS: /Users/macos/private/SourceCode/`).
+
 Mọi thay đổi về tính năng, giao diện, luồng đồng bộ sách đám mây, Room schema hoặc bộ giải mã tài liệu trong `DataBookApp` đều phải đối chiếu và đồng bộ với:
 
-1. **Tài liệu Thiết kế Trung tâm (`/home/haitran0207/Private/SourceCode/DataDocuments/ImplementationPlans/`):**
-   - [BookManage.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/ImplementationPlans/StudyManagement/BookManageSystems/BookManage.md): Đặc tả toàn diện hệ sinh thái Quản lý Sách, EPUB Parser, CFI Reading Progress ($\ge 95\%$ auto-complete), RBAC (`BOOKAPPCUS`) và tích hợp `DataBookApp`.
-   - [StudyManagement.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/ImplementationPlans/StudyManagement/StudyManagement.md): Đặc tả tổng thể phân hệ Quản lý Học tập & Đọc sách.
-   - [DataProjectTSD.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/ImplementationPlans/0.%20CodeRule/DataProjectTSD.md) (Mục 3.5 `DatabookApp`) & [DataProjectERD.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/ImplementationPlans/0.%20CodeRule/DataProjectERD.md) (Bảng `book_information`, `book_reading_progress`).
+1. **Tài liệu Thiết kế Trung tâm (`DataDocuments/FSD-TSD/DataBookApp/`):**
+   - [book-story-TSD.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/FSD-TSD/DataBookApp/book-story-TSD.md): Đặc tả Kỹ thuật Tổng thể (TSD) của toàn bộ ứng dụng `DataBookApp`, luồng MVI, Room `BookDatabase` và tích hợp `DataGateway` / `DataEngineer`.
+   - **FSD theo phân hệ (`DataDocuments/FSD-TSD/DataBookApp/{Module}/`):** `About/About.md`, `AppShell/AppShell.md`, `Browse/Browse.md`, `Connect/Connect.md`, `Crash/Crash.md`, `History/History.md`, `Library/Library.md`, `Licenses/Licenses.md`, `Parser/Parser.md`, `Setting/Setting.md`, `Start/Start.md`, `book/Book.md`, `login/Login.md`.
 2. **Tài liệu Kỹ thuật Nội bộ (`DataBookApp/`):**
    - [PROJECT_INDEX.md](file:///home/haitran0207/Private/SourceCode/DataBookApp/PROJECT_INDEX.md), [TECHNICAL_GUIDE.md](file:///home/haitran0207/Private/SourceCode/DataBookApp/TECHNICAL_GUIDE.md), [READER_SYSTEM.md](file:///home/haitran0207/Private/SourceCode/DataBookApp/READER_SYSTEM.md), [BUILD_GUIDE.md](file:///home/haitran0207/Private/SourceCode/DataBookApp/BUILD_GUIDE.md).
-3. **Bộ Kiểm thử Tự động Hóa (`AutomationTest/BookManageSystems/`):**
-   - `/home/haitran0207/Private/SourceCode/DataDocuments/AutomationTest/BookManageSystems/` ([run_book_manage_regression_test.sh](file:///home/haitran0207/Private/SourceCode/DataDocuments/AutomationTest/BookManageSystems/run_book_manage_regression_test.sh), [BookManageTestResults.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/AutomationTest/BookManageSystems/BookManageTestResults.md)).
+3. **Bộ Kiểm thử Tự động Hóa (`DataDocuments/AutomationTest/BookManageSystems/`):**
+   - `DataDocuments/AutomationTest/BookManageSystems/` ([run_book_manage_regression_test.sh](file:///home/haitran0207/Private/SourceCode/DataDocuments/AutomationTest/BookManageSystems/run_book_manage_regression_test.sh), [BookManageTestResults.md](file:///home/haitran0207/Private/SourceCode/DataDocuments/AutomationTest/BookManageSystems/BookManageTestResults.md)).
+4. **Truy Vết Tài Liệu (`@SpecDoc`) & Chốt Chặn QC (`techlead-qc-reviewer`):**
+   - Các `*Screen.kt` mới/sửa trong `presentation/` và `DataEngineerApiClient.kt` gắn KDoc `@SpecDoc DataDocuments/FSD-TSD/DataBookApp/{Module}/{Module}.md` (và `@TestSuite DataDocuments/AutomationTest/BookManageSystems/BookManageTestResults.md` nếu có đồng bộ Cloud).
+   - Trước khi hoàn tất thay đổi code, chạy `bash DataBookApp/.agents/scripts/verify_agent_rules.sh` và qua review của `techlead-qc-reviewer`.
 
 ---
 

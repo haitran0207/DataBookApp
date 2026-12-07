@@ -14,15 +14,15 @@ Sử dụng kỹ năng này khi cần kiểm tra biên dịch Kotlin, chạy Uni
 
 ## 1. Kiểm Tra Biên Dịch & Unit Test Trên `DataBookApp` (Gradle)
 
-Luôn chạy các lệnh kiểm tra Gradle từ thư mục gốc `/home/haitran0207/Private/SourceCode/DataBookApp`:
+Luôn chạy các lệnh kiểm tra Gradle từ thư mục gốc `DataBookApp` (Dual-OS: `Ubuntu: /home/haitran0207/Private/SourceCode/DataBookApp` | `macOS: /Users/macos/private/SourceCode/DataBookApp`):
 
 ```bash
-cd /home/haitran0207/Private/SourceCode/DataBookApp
+bash .agents/scripts/verify_agent_rules.sh
 
 # 1. Kiểm tra biên dịch mã nguồn Kotlin và tạo mã Hilt / Room KSP
 ./gradlew compileDebugKotlin
 
-# 2. Chạy toàn bộ Unit Test cục bộ (Domain UseCases, Mappers, Parsers, RemoteModels)
+# 2. Chạy toàn bộ Unit Test cục bộ (tạo mới tại app/src/test/ nếu repo chưa có)
 ./gradlew testDebugUnitTest
 
 # 3. Đóng gói bản APK Debug để kiểm thử trên thiết bị/máy ảo Android

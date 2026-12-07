@@ -42,16 +42,17 @@ Mỗi tính năng trong `presentation/{feature}/` luôn gồm bộ 5 file chuẩ
 2. **`{Feature}Event.kt`:** `sealed class` đại diện cho mọi hành động của người dùng (`OnLoad`, `OnSearch`, `OnClickItem`, `OnDismissDialog`).
 3. **`{Feature}Effect.kt`:** `sealed class` cho các hiệu ứng 1 lần (`OnShowSnackbar`, `OnNavigateToReader`).
 4. **`{Feature}Model.kt`:** `@HiltViewModel` xử lý `onEvent(event: {Feature}Event)` trên `viewModelScope` và cập nhật `_state.update { it.copy(...) }`.
-5. **`{Feature}Screen.kt`:** Thu thập `val state = viewModel.state.collectAsStateWithLifecycle()` và truyền xuống tầng `ui/{feature}/`.
+5. **`{Feature}Screen.kt`:** Thu thập `val state = viewModel.state.collectAsStateWithLifecycle()`, truyền xuống tầng `ui/{feature}/`, và gắn KDoc `@SpecDoc DataDocuments/FSD-TSD/DataBookApp/{Module}/{Module}.md`.
 
 ### Bước 4: Xây dựng Stateless Composables Chuẩn Material You (`ui/{feature}/`)
 1. Chia nhỏ giao diện thành các file riêng biệt trong `ui/{feature}/`:
    - `{Feature}Scaffold.kt`, `{Feature}TopBar.kt`, `{Feature}Content.kt`, `{Feature}Item.kt`, `{Feature}Dialog.kt`.
 2. Sử dụng bảng màu động Material 3 (`MaterialTheme.colorScheme.primary`, `surfaceContainer`, `onSurface`, `secondaryContainer`) và `MaterialTheme.typography` để tương thích hoàn hảo với cả Light Mode, Dark Mode, Pure Dark (AMOLED) và các Color Presets của trình đọc sách.
 
-### Bước 5: Kiểm tra Biên dịch & Unit Test
+### Bước 5: Static Check, Biên dịch & Unit Test
 ```bash
-cd /home/haitran0207/Private/SourceCode/DataBookApp
+# Dual-OS: Ubuntu /home/haitran0207/Private/SourceCode/DataBookApp | macOS /Users/macos/private/SourceCode/DataBookApp
+bash .agents/scripts/verify_agent_rules.sh
 ./gradlew compileDebugKotlin testDebugUnitTest
 ```
 
