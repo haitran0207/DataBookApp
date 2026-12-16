@@ -20,15 +20,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -55,12 +58,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.presentation.connect.AuthTab
 import ua.acclorite.book_story.presentation.connect.ConnectEvent
@@ -79,6 +85,7 @@ fun ConnectAuthCard(
     val navigator = LocalNavigator.current
     var loginPasswordVisible by remember { mutableStateOf(false) }
     var registerPasswordVisible by remember { mutableStateOf(false) }
+    var registerConfirmPasswordVisible by remember { mutableStateOf(false) }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -121,12 +128,130 @@ fun ConnectAuthCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Tab Selector: Log In / Register
-            PrimaryTabRow(
-                selectedTabIndex = if (state.authTab == AuthTab.LOGIN) 0 else 1,
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = Color.Transparent
-            ) {
+            if (state.isVerifying) {
+                Icon(
+                    imageVector = Icons.Outlined.Key,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp)
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                StyledText(
+                    text = stringResource(R.string.login_verify_title),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                StyledText(
+                    text = stringResource(R.string.login_verify_desc, state.pendingEmail),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = state.validateCode,
+                    onValueChange = { onEvent(ConnectEvent.OnValidateCodeChange(it)) },
+                    label = { Text(stringResource(R.string.login_verify_input_label)) },
+                    placeholder = { Text("EX: A1B2C3D4") },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Key, contentDescription = null)
+                    },
+                    singleLine = true,
+                    enabled = !state.isLoading,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 4.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onEvent(ConnectEvent.OnConfirmValidateCode)
+                    },
+                    enabled = !state.isLoading && state.validateCode.length == 8,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        StyledText(
+                            text = stringResource(R.string.login_btn_verify),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { onEvent(ConnectEvent.OnResendValidateCode) },
+                        enabled = !state.isLoading && state.resendCooldown == 0
+                    ) {
+                        Icon(
+                            Icons.Outlined.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (state.resendCooldown > 0)
+                                stringResource(R.string.login_resend_cooldown, state.resendCooldown)
+                            else
+                                stringResource(R.string.login_btn_resend)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onEvent(ConnectEvent.OnBackToRegister) },
+                        enabled = !state.isLoading
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.login_back_to_register)
+                        )
+                    }
+                }
+            } else {
+                // Tab Selector: Log In / Register
+                PrimaryTabRow(
+                    selectedTabIndex = if (state.authTab == AuthTab.LOGIN) 0 else 1,
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color.Transparent
+                ) {
                 Tab(
                     selected = state.authTab == AuthTab.LOGIN,
                     onClick = { onEvent(ConnectEvent.OnChangeAuthTab(AuthTab.LOGIN)) },
@@ -366,6 +491,38 @@ fun ConnectAuthCard(
                     else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Next
+                    ),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedTextField(
+                    value = state.registerConfirmPassword,
+                    onValueChange = { onEvent(ConnectEvent.OnRegisterConfirmPasswordChange(it)) },
+                    label = { StyledText("Confirm Password") },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Lock, contentDescription = null)
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { registerConfirmPasswordVisible = !registerConfirmPasswordVisible }) {
+                            Icon(
+                                imageVector = if (registerConfirmPasswordVisible) Icons.Outlined.Visibility
+                                else Icons.Outlined.VisibilityOff,
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    visualTransformation = if (registerConfirmPasswordVisible) VisualTransformation.None
+                    else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
@@ -410,6 +567,8 @@ fun ConnectAuthCard(
                         )
                     }
                 }
+            }
+
             }
 
             Spacer(modifier = Modifier.height(16.dp))

@@ -48,7 +48,7 @@ class FileSystemRepositoryImpl @Inject constructor(
                     )
                 }.flatten()
 
-                val hasCustomAddedFolders = application.contentResolver.persistedUriPermissions.isNotEmpty()
+                val hasCustomAddedFolders = fileProvider.hasPersistedBookStorage()
                 val mediaStoreFiles = if (!hasCustomAddedFolders) {
                     queryMediaStoreFiles(query, existingFiles)
                 } else {

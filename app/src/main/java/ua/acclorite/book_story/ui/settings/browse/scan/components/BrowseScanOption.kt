@@ -44,6 +44,7 @@ import ua.acclorite.book_story.presentation.settings.SettingsEvent
 import ua.acclorite.book_story.presentation.settings.SettingsModel
 import ua.acclorite.book_story.ui.common.components.common.IconButton
 import ua.acclorite.book_story.ui.common.components.common.StyledText
+import ua.acclorite.book_story.ui.common.helpers.LocalSettings
 import ua.acclorite.book_story.ui.common.helpers.noRippleClickable
 import ua.acclorite.book_story.ui.common.helpers.showToast
 import ua.acclorite.book_story.ui.theme.dynamicListItemColor
@@ -51,12 +52,16 @@ import ua.acclorite.book_story.ui.theme.dynamicListItemColor
 @Composable
 fun BrowseScanOption() {
     val settingsModel = hiltViewModel<SettingsModel>()
+    val settings = LocalSettings.current
     val context = LocalContext.current
 
     fun getPersistedUriPermissions(): List<UriPermission> {
+        val musicOwnedUri = settings.readAloudBgMusicOwnedUri.lastValue
         return context.contentResolver?.persistedUriPermissions.let { permissions ->
             if (permissions.isNullOrEmpty()) return@let emptyList()
-            permissions.sortedBy { it.uri.path?.lowercase() }
+            permissions
+                .filter { musicOwnedUri.isBlank() || it.uri.toString() != musicOwnedUri }
+                .sortedBy { it.uri.path?.lowercase() }
         }
     }
 
@@ -71,6 +76,9 @@ fun BrowseScanOption() {
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        if (uri.toString() == settings.readAloudBgMusicOwnedUri.lastValue) {
+            settings.readAloudBgMusicOwnedUri.update("")
+        }
         settingsModel.onEvent(
             SettingsEvent.OnGrantPersistableUriPermission(
                 uri = uri.toString()

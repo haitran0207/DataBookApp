@@ -31,6 +31,7 @@ sealed interface LoginEvent {
     data object OnResendValidateCode : LoginEvent
     data object OnBackToRegister : LoginEvent
 
+    data class OnStartSocialLogin(val provider: String) : LoginEvent
     data class OnSocialLogin(val provider: String, val tokenOrCode: String) : LoginEvent
     data object OnSkipLogin : LoginEvent
 

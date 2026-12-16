@@ -27,7 +27,8 @@ object LoginScreen : Screen, Parcelable {
 
         LoginEffects(
             effects = screenModel.effects,
-            navigator = navigator
+            navigator = navigator,
+            onEvent = screenModel::onEvent
         )
 
         LoginContent(

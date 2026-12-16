@@ -111,6 +111,20 @@ android {
         }
 
         buildConfigField("String", "BACKEND_BASE_URL", "\"https://naiah.io.vn/data-api\"")
+
+        val googleWebClientId = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?
+            ?: System.getenv("GOOGLE_WEB_CLIENT_ID")
+            ?: "").trim()
+        val facebookAppId = (project.findProperty("FACEBOOK_APP_ID") as String?
+            ?: System.getenv("FACEBOOK_APP_ID")
+            ?: "").trim()
+        val githubClientId = (project.findProperty("GITHUB_CLIENT_ID") as String?
+            ?: System.getenv("GITHUB_CLIENT_ID")
+            ?: "").trim()
+
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField("String", "FACEBOOK_APP_ID", "\"$facebookAppId\"")
+        buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
     }
 
     fun formatServerUrl(rawUrl: String): String {
@@ -365,4 +379,10 @@ dependencies {
 
     // Math & LaTeX rendering
     implementation("ru.noties:jlatexmath-android:0.2.0")
+
+    // OAuth2 & Social Login (Credential Manager + Chrome Custom Tabs)
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("androidx.browser:browser:1.10.0")
 }

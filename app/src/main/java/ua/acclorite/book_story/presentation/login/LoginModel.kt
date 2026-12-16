@@ -20,11 +20,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ua.acclorite.book_story.BuildConfig
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.local.preferences.ConnectPreferences
 import ua.acclorite.book_story.data.remote.DataEngineerApiClient
+import ua.acclorite.book_story.data.remote.OAuth2CallbackResult
+import ua.acclorite.book_story.data.remote.OAuth2Manager
 import ua.acclorite.book_story.data.remote.model.ConfirmValidateCodeRequest
 import ua.acclorite.book_story.data.remote.model.LoginRequest
 import ua.acclorite.book_story.data.remote.model.RegisterRequest
@@ -39,7 +42,8 @@ private const val TAG = "LoginModel"
 class LoginModel @Inject constructor(
     private val application: Application,
     private val apiClient: DataEngineerApiClient,
-    private val connectPreferences: ConnectPreferences
+    private val connectPreferences: ConnectPreferences,
+    private val oAuth2Manager: OAuth2Manager
 ) : ViewModel() {
 
     private val mutex = Mutex()
@@ -74,6 +78,24 @@ class LoginModel @Inject constructor(
                 avatarUrl = avatarUrl,
                 authProvider = authProvider
             )
+        }
+
+        viewModelScope.launch {
+            oAuth2Manager.results.collect { result ->
+                when (result) {
+                    is OAuth2CallbackResult.Success -> {
+                        mutex.withLock {
+                            socialLogin(result.provider, result.tokenOrCode)
+                        }
+                    }
+
+                    is OAuth2CallbackResult.Error -> {
+                        _effects.emit(
+                            LoginEffect.ShowToast("${result.provider} Sign-In failed: ${result.message}")
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -146,6 +168,10 @@ class LoginModel @Inject constructor(
                                 validateCode = ""
                             )
                         }
+                    }
+
+                    is LoginEvent.OnStartSocialLogin -> {
+                        startSocialLogin(event.provider)
                     }
 
                     is LoginEvent.OnSocialLogin -> {
@@ -393,6 +419,55 @@ class LoginModel @Inject constructor(
         )
     }
 
+    private suspend fun startSocialLogin(provider: String) {
+        when (provider.uppercase()) {
+            OAuth2Manager.PROVIDER_GOOGLE -> {
+                val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
+                if (clientId.isBlank()) {
+                    _effects.emit(
+                        LoginEffect.ShowToast(
+                            application.getString(R.string.login_oauth_not_configured, "Google")
+                        )
+                    )
+                    return
+                }
+                _effects.emit(LoginEffect.TriggerGoogleSignIn(clientId))
+            }
+
+            OAuth2Manager.PROVIDER_FACEBOOK -> {
+                val appId = BuildConfig.FACEBOOK_APP_ID.trim()
+                if (appId.isBlank()) {
+                    _effects.emit(
+                        LoginEffect.ShowToast(
+                            application.getString(R.string.login_oauth_not_configured, "Facebook")
+                        )
+                    )
+                    return
+                }
+                val authUrl = oAuth2Manager.buildFacebookAuthorizeUrl(appId)
+                _effects.emit(LoginEffect.TriggerFacebookSignIn(authUrl))
+            }
+
+            OAuth2Manager.PROVIDER_GITHUB -> {
+                val clientId = BuildConfig.GITHUB_CLIENT_ID.trim()
+                if (clientId.isBlank()) {
+                    _effects.emit(
+                        LoginEffect.ShowToast(
+                            application.getString(R.string.login_oauth_not_configured, "GitHub")
+                        )
+                    )
+                    return
+                }
+                val authUrl = oAuth2Manager.buildGitHubAuthorizeUrl(clientId)
+                _effects.emit(LoginEffect.TriggerGitHubSignIn(authUrl))
+            }
+
+            else -> {
+                _effects.emit(LoginEffect.ShowToast("Unsupported social provider: $provider"))
+            }
+        }
+    }
+
     private suspend fun socialLogin(provider: String, tokenOrCode: String) {
         val current = _state.value
         _state.update { it.copy(isLoading = true) }
@@ -402,7 +477,7 @@ class LoginModel @Inject constructor(
             req = SocialLoginRequest(
                 tokenOrCode = tokenOrCode,
                 provider = provider.uppercase(),
-                redirectUri = "bookstory://oauth2/callback"
+                redirectUri = OAuth2Manager.REDIRECT_URI
             )
         )
 

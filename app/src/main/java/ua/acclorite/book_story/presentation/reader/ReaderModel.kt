@@ -65,13 +65,10 @@ class ReaderModel @Inject constructor(
     private val setReadAloudSpeedUseCase: ua.acclorite.book_story.domain.use_case.reader.SetReadAloudSpeedUseCase,
     private val setReadAloudPitchUseCase: ua.acclorite.book_story.domain.use_case.reader.SetReadAloudPitchUseCase,
     private val readAloudNotificationManager: ua.acclorite.book_story.data.service.ReadAloudNotificationManager,
-<<<<<<< HEAD
     private val backgroundMusicPlayer: ua.acclorite.book_story.data.service.ReadAloudBackgroundMusicPlayer,
-    private val settingsManager: ua.acclorite.book_story.data.settings.SettingsManager
-=======
+    private val settingsManager: ua.acclorite.book_story.data.settings.SettingsManager,
     private val connectPreferences: ConnectPreferences,
     private val apiClient: DataEngineerApiClient
->>>>>>> master
 ) : ViewModel() {
 
     private val mutex = Mutex()

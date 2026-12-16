@@ -9,6 +9,7 @@
 package ua.acclorite.book_story.presentation.main
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.database.CursorWindow
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -24,6 +25,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.collections.immutable.persistentListOf
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.data.local.preferences.ConnectPreferences
+import ua.acclorite.book_story.data.remote.OAuth2Manager
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.presentation.browse.BrowseModel
 import ua.acclorite.book_story.presentation.browse.BrowseScreen
@@ -58,7 +60,15 @@ class MainActivity : AppCompatActivity() {
     lateinit var settings: SettingsManager
     @Inject
     lateinit var connectPreferences: ConnectPreferences
+    @Inject
+    lateinit var oAuth2Manager: OAuth2Manager
     private val settingsModel: SettingsModel by viewModels()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        oAuth2Manager.handleRedirectUri(intent.data)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition {
@@ -66,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
+        val launchedWithOAuthCallback = oAuth2Manager.handleRedirectUri(intent?.data)
 
         // Bigger Cursor size for Room
         try {
@@ -147,7 +158,8 @@ class MainActivity : AppCompatActivity() {
                         themeContrast = settings.themeContrast.value
                     ) {
                         Navigator(
-                            initialScreen = if (settings.showStartScreen.value) StartScreen
+                            initialScreen = if (launchedWithOAuthCallback) LoginScreen
+                            else if (settings.showStartScreen.value) StartScreen
                             else if (!connectPreferences.isLoggedIn() && !connectPreferences.isGuestMode()) LoginScreen
                             else LibraryScreen,
                             transitionSpec = { lastEvent ->

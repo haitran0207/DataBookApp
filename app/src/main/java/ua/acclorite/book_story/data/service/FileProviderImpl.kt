@@ -13,6 +13,7 @@ import com.anggrayudi.storage.file.getAbsolutePath
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.model.file.CachedFile
 import ua.acclorite.book_story.data.model.file.CachedFileCompat
+import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.domain.model.library.Book
 import ua.acclorite.book_story.domain.service.FileProvider
 import javax.inject.Inject
@@ -20,7 +21,8 @@ import javax.inject.Inject
 private const val TAG = "FileProvider"
 
 class FileProviderImpl @Inject constructor(
-    private val application: Application
+    private val application: Application,
+    private val settingsManager: SettingsManager
 ) : FileProvider {
 
     override fun getFileFromBook(book: Book): Result<CachedFile> = runCatching {
@@ -186,8 +188,16 @@ class FileProviderImpl @Inject constructor(
         return null
     }
 
+    private fun getBookPersistedUriPermissions() =
+        application.contentResolver.persistedUriPermissions.filter { permission ->
+            val musicOwnedUri = settingsManager.readAloudBgMusicOwnedUri.lastValue
+            musicOwnedUri.isBlank() || permission.uri.toString() != musicOwnedUri
+        }
+
+    override fun hasPersistedBookStorage(): Boolean = getBookPersistedUriPermissions().isNotEmpty()
+
     override fun getStorageFiles(): Result<List<CachedFile>> = runCatching {
-        val safStorages = application.contentResolver.persistedUriPermissions.mapNotNull { permission ->
+        val safStorages = getBookPersistedUriPermissions().mapNotNull { permission ->
             try {
                 val storage = CachedFileCompat.fromUri(
                     application,

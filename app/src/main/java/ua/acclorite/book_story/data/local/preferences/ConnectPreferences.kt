@@ -22,6 +22,7 @@ class ConnectPreferences @Inject constructor(
     private val prefs = context.getSharedPreferences("connect_preferences", Context.MODE_PRIVATE)
 
     companion object {
+        private const val KEY_SERVER_URL = "server_url"
         private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_USER_ID = "user_id"
         private const val KEY_USERNAME = "username"
@@ -31,13 +32,10 @@ class ConnectPreferences @Inject constructor(
         private const val KEY_AVATAR_URL = "avatar_url"
         private const val KEY_AUTH_PROVIDER = "auth_provider"
         private const val KEY_IS_LOGGED_IN = "is_logged_in"
-<<<<<<< HEAD
-=======
         private const val KEY_IS_GUEST_MODE = "is_guest_mode"
 
         // Default to local development server IP
         const val DEFAULT_SERVER_URL = "http://172.20.2.76:8082/data-api"
->>>>>>> master
     }
 
     private val _serverUrlFlow = MutableStateFlow(getServerUrl())
@@ -47,7 +45,14 @@ class ConnectPreferences @Inject constructor(
     val isLoggedInFlow: StateFlow<Boolean> = _isLoggedInFlow.asStateFlow()
 
     fun getServerUrl(): String {
-        return BuildConfig.BACKEND_BASE_URL
+        return prefs.getString(KEY_SERVER_URL, null)?.takeIf { it.isNotBlank() }
+            ?: BuildConfig.BACKEND_BASE_URL
+    }
+
+    fun setServerUrl(url: String) {
+        val clean = url.trim().trimEnd('/')
+        prefs.edit().putString(KEY_SERVER_URL, clean).apply()
+        _serverUrlFlow.value = clean
     }
 
     fun getAuthToken(): String? {

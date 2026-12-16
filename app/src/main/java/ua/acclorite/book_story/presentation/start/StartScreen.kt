@@ -17,6 +17,8 @@ import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import ua.acclorite.book_story.core.data.CoreData
 import ua.acclorite.book_story.presentation.browse.BrowseScreen
+import ua.acclorite.book_story.presentation.login.LoginScreen
+import ua.acclorite.book_story.presentation.main.MainActivity
 import ua.acclorite.book_story.presentation.navigator.Screen
 import ua.acclorite.book_story.presentation.navigator.StackEvent
 import ua.acclorite.book_story.presentation.settings.SettingsEvent
@@ -88,12 +90,20 @@ object StartScreen : Screen, Parcelable {
                 }
             },
             navigateToBrowse = {
-                navigator.push(
-                    BrowseScreen,
-                    saveInBackStack = false
-                )
                 BrowseScreen.refreshListChannel.trySend(Unit)
                 settings.showStartScreen.update(false)
+                val connectPrefs = (activity as? MainActivity)?.connectPreferences
+                if (connectPrefs != null && !connectPrefs.isLoggedIn() && !connectPrefs.isGuestMode()) {
+                    navigator.push(
+                        LoginScreen,
+                        saveInBackStack = false
+                    )
+                } else {
+                    navigator.push(
+                        BrowseScreen,
+                        saveInBackStack = false
+                    )
+                }
             }
         )
     }

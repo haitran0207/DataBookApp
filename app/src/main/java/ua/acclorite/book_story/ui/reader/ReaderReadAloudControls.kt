@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,9 @@ import ua.acclorite.book_story.ui.common.components.dialog.Dialog
 import ua.acclorite.book_story.ui.common.components.settings.SliderWithTitle
 import ua.acclorite.book_story.ui.common.components.settings.SwitchWithTitle
 import ua.acclorite.book_story.ui.common.helpers.LocalSettings
+import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.ReadAloudBgMusicFolderOption
+import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.ReadAloudBgMusicTrackSelector
+import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.rememberReadAloudBgMusicPlayer
 import kotlin.math.roundToInt
 
 @Composable
@@ -206,10 +210,13 @@ fun ReaderReadAloudControls(
     }
 
     if (showBgMusicDialog) {
+        val bgMusicPlayer = rememberReadAloudBgMusicPlayer()
+        val currentTrackTitle by bgMusicPlayer.currentTrackTitle.collectAsState()
+
         Dialog(
             icon = Icons.Default.MusicNote,
             title = stringResource(id = R.string.read_aloud_bg_music),
-            description = stringResource(id = R.string.read_aloud_bg_music_track),
+            description = currentTrackTitle ?: stringResource(id = R.string.read_aloud_bg_music_track),
             actionEnabled = true,
             onDismiss = { showBgMusicDialog = false },
             onAction = { showBgMusicDialog = false },
@@ -236,6 +243,14 @@ fun ReaderReadAloudControls(
                         settings.readAloudBgMusicVolume.update(volume)
                     }
                 )
+            }
+
+            item {
+                ReadAloudBgMusicFolderOption()
+            }
+
+            item {
+                ReadAloudBgMusicTrackSelector()
             }
         }
     }

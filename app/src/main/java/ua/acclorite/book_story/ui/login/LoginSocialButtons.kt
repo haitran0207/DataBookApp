@@ -47,7 +47,7 @@ fun LoginSocialButtons(
             // Google Button
             OutlinedButton(
                 onClick = {
-                    onEvent(LoginEvent.OnSocialLogin("GOOGLE", "google_mock_sub_user@gmail.com"))
+                    onEvent(LoginEvent.OnStartSocialLogin("GOOGLE"))
                 },
                 enabled = !isLoading,
                 modifier = Modifier
@@ -74,7 +74,7 @@ fun LoginSocialButtons(
             // Facebook Button
             OutlinedButton(
                 onClick = {
-                    onEvent(LoginEvent.OnSocialLogin("FACEBOOK", "fb_mock_123456_user@facebook.com"))
+                    onEvent(LoginEvent.OnStartSocialLogin("FACEBOOK"))
                 },
                 enabled = !isLoading,
                 modifier = Modifier
@@ -101,7 +101,7 @@ fun LoginSocialButtons(
             // GitHub Button
             OutlinedButton(
                 onClick = {
-                    onEvent(LoginEvent.OnSocialLogin("GITHUB", "gh_oauth_code_789012_octocat@github.com"))
+                    onEvent(LoginEvent.OnStartSocialLogin("GITHUB"))
                 },
                 enabled = !isLoading,
                 modifier = Modifier

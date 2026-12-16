@@ -264,6 +264,18 @@ class SettingsManager @Inject constructor(
     val readAloudBgMusicVolume = setting<Int, Int>(
         key = intPreferencesKey("read_aloud_bg_music_volume"), default = 25
     )
+    val readAloudBgMusicFolderUri = setting<String, String>(
+        key = stringPreferencesKey("read_aloud_bg_music_folder_uri"), default = ""
+    )
+    val readAloudBgMusicFolderName = setting<String, String>(
+        key = stringPreferencesKey("read_aloud_bg_music_folder_name"), default = ""
+    )
+    val readAloudBgMusicOwnedUri = setting<String, String>(
+        key = stringPreferencesKey("read_aloud_bg_music_owned_uri"), default = ""
+    )
+    val readAloudBgMusicTrackUri = setting<String, String>(
+        key = stringPreferencesKey("read_aloud_bg_music_track_uri"), default = ""
+    )
     val chapterTitleAlignment = setting<ReaderTextAlignment, String>(
         key = stringPreferencesKey("chapter_title_alignment"),
         default = ReaderTextAlignment.JUSTIFY,

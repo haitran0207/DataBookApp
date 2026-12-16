@@ -18,6 +18,15 @@
     <string name="read_aloud_bg_music_desc">Phát nhạc nền thư giãn khi đọc to</string>
     <string name="read_aloud_bg_music_volume">Âm lượng nhạc nền</string>
     <string name="read_aloud_bg_music_track">Sóng não Alpha - Tăng tập trung &amp; ghi nhớ</string>
+    <string name="read_aloud_bg_music_folder">Thư mục nhạc nền</string>
+    <string name="read_aloud_bg_music_folder_default">Mặc định (Thư mục lưu sách)</string>
+    <string name="read_aloud_bg_music_choose_folder">Chọn thư mục</string>
+    <string name="read_aloud_bg_music_reset_folder">Dùng thư mục lưu sách</string>
+    <string name="read_aloud_bg_music_refresh">Làm mới danh sách MP3</string>
+    <string name="read_aloud_bg_music_tracks">Danh sách nhạc</string>
+    <string name="read_aloud_bg_music_auto_all">Tự động (Phát tất cả %1$d tệp MP3)</string>
+    <string name="read_aloud_bg_music_builtin">Sóng não Alpha - Tăng tập trung &amp; ghi nhớ (Mặc định)</string>
+    <string name="read_aloud_bg_music_no_mp3_hint">Không tìm thấy tệp .mp3. Hãy chép tệp .mp3 vào thư mục lưu sách hoặc chọn thư mục khác. Đang phát nhạc mặc định.</string>
     <string name="read_aloud_settings">Đọc to</string>
     <string name="add_books">Thêm sách?</string>
     <string name="delete_books">Xoá sách?</string>

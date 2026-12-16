@@ -12,8 +12,8 @@ import androidx.compose.runtime.Immutable
 sealed interface LoginEffect {
     data class ShowToast(val message: String) : LoginEffect
     data object NavigateToLibrary : LoginEffect
-    data object TriggerGoogleSignIn : LoginEffect
-    data object TriggerFacebookSignIn : LoginEffect
-    data object TriggerGitHubSignIn : LoginEffect
+    data class TriggerGoogleSignIn(val webClientId: String) : LoginEffect
+    data class TriggerFacebookSignIn(val authUrl: String) : LoginEffect
+    data class TriggerGitHubSignIn(val authUrl: String) : LoginEffect
 }
 

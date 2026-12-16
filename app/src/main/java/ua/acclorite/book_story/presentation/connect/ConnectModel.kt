@@ -12,6 +12,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -26,8 +28,10 @@ import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.local.preferences.ConnectPreferences
 import ua.acclorite.book_story.data.remote.DataEngineerApiClient
+import ua.acclorite.book_story.data.remote.model.ConfirmValidateCodeRequest
 import ua.acclorite.book_story.data.remote.model.LoginRequest
 import ua.acclorite.book_story.data.remote.model.RegisterRequest
+import ua.acclorite.book_story.data.remote.model.ResendValidateCodeRequest
 import ua.acclorite.book_story.domain.model.file.File as DomainFile
 import ua.acclorite.book_story.domain.use_case.book.AddBookUseCase
 import ua.acclorite.book_story.domain.use_case.file_system.GetBookFromFileUseCase
@@ -53,6 +57,8 @@ class ConnectModel @Inject constructor(
 
     private val _effects = MutableSharedFlow<ConnectEffect>()
     val effects = _effects.asSharedFlow()
+
+    private var cooldownJob: Job? = null
 
     init {
         val serverUrl = connectPreferences.getServerUrl()
@@ -112,12 +118,39 @@ class ConnectModel @Inject constructor(
                         _state.update { it.copy(registerPassword = event.value) }
                     }
 
+                    is ConnectEvent.OnRegisterConfirmPasswordChange -> {
+                        _state.update { it.copy(registerConfirmPassword = event.value) }
+                    }
+
                     is ConnectEvent.OnRegisterFirstNameChange -> {
                         _state.update { it.copy(registerFirstName = event.value) }
                     }
 
                     is ConnectEvent.OnRegisterLastNameChange -> {
                         _state.update { it.copy(registerLastName = event.value) }
+                    }
+
+                    is ConnectEvent.OnValidateCodeChange -> {
+                        val cleanCode = event.value.uppercase().take(8)
+                        _state.update { it.copy(validateCode = cleanCode) }
+                    }
+
+                    is ConnectEvent.OnConfirmValidateCode -> {
+                        confirmValidationCode()
+                    }
+
+                    is ConnectEvent.OnResendValidateCode -> {
+                        resendValidationCode()
+                    }
+
+                    is ConnectEvent.OnBackToRegister -> {
+                        _state.update {
+                            it.copy(
+                                isVerifying = false,
+                                authTab = AuthTab.REGISTER,
+                                validateCode = ""
+                            )
+                        }
                     }
 
                     is ConnectEvent.OnSubmitLogin -> {
@@ -220,12 +253,28 @@ class ConnectModel @Inject constructor(
         val current = _state.value
         val username = current.registerUsername.trim()
         val email = current.registerEmail.trim()
-        val password = current.registerPassword.trim()
+        val password = current.registerPassword
+        val confirmPassword = current.registerConfirmPassword
         val firstName = current.registerFirstName.trim()
         val lastName = current.registerLastName.trim()
 
         if (username.isBlank() || email.isBlank() || password.isBlank()) {
             _effects.emit(ConnectEffect.ShowToast("Please enter username, email and password."))
+            return
+        }
+
+        if (!email.contains("@")) {
+            _effects.emit(ConnectEffect.ShowToast("Please enter a valid email address."))
+            return
+        }
+
+        if (password.length < 6) {
+            _effects.emit(ConnectEffect.ShowToast("Password must be at least 6 characters long."))
+            return
+        }
+
+        if (password != confirmPassword) {
+            _effects.emit(ConnectEffect.ShowToast("Passwords do not match."))
             return
         }
 
@@ -248,12 +297,17 @@ class ConnectModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        authTab = AuthTab.LOGIN,
-                        loginUsernameOrEmail = username,
-                        registerPassword = ""
+                        isVerifying = true,
+                        pendingUser = username,
+                        pendingEmail = email,
+                        validateCode = "",
+                        resendCooldown = 60,
+                        registerPassword = "",
+                        registerConfirmPassword = ""
                     )
                 }
-                _effects.emit(ConnectEffect.ShowToast(application.getString(R.string.connect_register_success)))
+                startCooldownTimer(60)
+                _effects.emit(ConnectEffect.ShowToast(application.getString(R.string.login_register_sent_code)))
             },
             onFailure = { err ->
                 logE(TAG, "Register failed: ${err.message}")
@@ -261,6 +315,93 @@ class ConnectModel @Inject constructor(
                 _effects.emit(ConnectEffect.ShowToast("Registration error: ${err.message}"))
             }
         )
+    }
+
+    private suspend fun confirmValidationCode() {
+        val current = _state.value
+        val code = current.validateCode.trim()
+        val userOrEmail = current.pendingUser.ifBlank { current.pendingEmail }
+
+        if (code.length < 8) {
+            _effects.emit(ConnectEffect.ShowToast("Please enter the complete 8-character verification code."))
+            return
+        }
+
+        _state.update { it.copy(isLoading = true) }
+
+        val result = apiClient.confirmValidateCode(
+            baseUrl = current.serverUrl,
+            req = ConfirmValidateCodeRequest(
+                usernameOrEmail = userOrEmail,
+                validateCode = code
+            )
+        )
+
+        result.fold(
+            onSuccess = { msg ->
+                cooldownJob?.cancel()
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isVerifying = false,
+                        authTab = AuthTab.LOGIN,
+                        loginUsernameOrEmail = current.pendingUser,
+                        loginPassword = "",
+                        validateCode = "",
+                        resendCooldown = 0
+                    )
+                }
+                _effects.emit(ConnectEffect.ShowToast(msg))
+            },
+            onFailure = { err ->
+                logE(TAG, "Validation failed: ${err.message}")
+                _state.update { it.copy(isLoading = false) }
+                _effects.emit(ConnectEffect.ShowToast("Verification failed: ${err.message}"))
+            }
+        )
+    }
+
+    private suspend fun resendValidationCode() {
+        val current = _state.value
+        if (current.resendCooldown > 0) return
+
+        val userOrEmail = current.pendingUser.ifBlank { current.pendingEmail }
+        if (userOrEmail.isBlank()) return
+
+        _state.update { it.copy(isLoading = true) }
+
+        val result = apiClient.resendValidateCode(
+            baseUrl = current.serverUrl,
+            req = ResendValidateCodeRequest(usernameOrEmail = userOrEmail)
+        )
+
+        result.fold(
+            onSuccess = { msg ->
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        resendCooldown = 60
+                    )
+                }
+                startCooldownTimer(60)
+                _effects.emit(ConnectEffect.ShowToast(msg))
+            },
+            onFailure = { err ->
+                logE(TAG, "Resend failed: ${err.message}")
+                _state.update { it.copy(isLoading = false) }
+                _effects.emit(ConnectEffect.ShowToast("Failed to resend code: ${err.message}"))
+            }
+        )
+    }
+
+    private fun startCooldownTimer(initialSeconds: Int) {
+        cooldownJob?.cancel()
+        cooldownJob = viewModelScope.launch {
+            for (sec in initialSeconds downTo 0) {
+                _state.update { it.copy(resendCooldown = sec) }
+                if (sec > 0) delay(1000)
+            }
+        }
     }
 
     private fun disconnectAccount() {

@@ -6,12 +6,15 @@
 
 package ua.acclorite.book_story.data.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import ua.acclorite.book_story.core.CoverImage
+import ua.acclorite.book_story.core.log.logE
 import ua.acclorite.book_story.core.log.logI
 import ua.acclorite.book_story.data.cache.BookTextCacheManager
 import ua.acclorite.book_story.data.local.room.BookDatabase
@@ -58,35 +61,42 @@ class BookRepositoryImpl @Inject constructor(
 
     override suspend fun getText(bookId: Int): Result<List<ReaderText>> {
         return withContext(Dispatchers.IO) {
-            // 1. Dual-Level Cache First (L1 Memory / L2 Disk)
-            // Instant load (0-30ms) when continuing reading without file access delay
-            val cachedText = bookTextCacheManager.get(bookId, lastModified = 0L)
-            if (cachedText != null && cachedText.isNotEmpty()) {
-                logI(TAG, "Instant cache hit for book [$bookId].")
-                return@withContext Result.success(cachedText)
-            }
-
-            // 2. Cache miss -> Retrieve file (fast direct SAF / self-healing)
-            val book = getBook(bookId).getOrThrow()
-            val cachedFile = fileProvider.getFileFromBook(book).getOrThrow()
-            val lastModified = cachedFile.lastModified
-
-            // 3. Self-heal database path if resolved path differs
-            if (cachedFile.path.isNotBlank() && cachedFile.path != book.filePath) {
-                logI(TAG, "Self-healing book [$bookId] path from [${book.filePath}] to [${cachedFile.path}]")
-                runCatching {
-                    database.bookDao.updateBook(
-                        bookMapper.toBookEntity(book.copy(filePath = cachedFile.path))
-                    )
+            try {
+                // 1. Dual-Level Cache First (L1 Memory / L2 Disk)
+                // Instant load (0-30ms) when continuing reading without file access delay
+                val cachedText = bookTextCacheManager.get(bookId, lastModified = 0L)
+                if (cachedText != null && cachedText.isNotEmpty()) {
+                    logI(TAG, "Instant cache hit for book [$bookId].")
+                    return@withContext Result.success(cachedText)
                 }
-            }
 
-            // 4. Parse from file
-            val parsedText = textParser.parse(cachedFile)
-            if (parsedText.isNotEmpty()) {
-                bookTextCacheManager.put(bookId, lastModified, parsedText)
+                // 2. Cache miss -> Retrieve file (fast direct SAF / self-healing)
+                val book = getBook(bookId).getOrThrow()
+                val cachedFile = fileProvider.getFileFromBook(book).getOrThrow()
+                val lastModified = cachedFile.lastModified
+
+                // 3. Self-heal database path if resolved path differs
+                if (cachedFile.path.isNotBlank() && cachedFile.path != book.filePath) {
+                    logI(TAG, "Self-healing book [$bookId] path from [${book.filePath}] to [${cachedFile.path}]")
+                    runCatching {
+                        database.bookDao.updateBook(
+                            bookMapper.toBookEntity(book.copy(filePath = cachedFile.path))
+                        )
+                    }
+                }
+
+                // 4. Parse from file
+                val parsedText = textParser.parse(cachedFile)
+                if (parsedText.isNotEmpty()) {
+                    bookTextCacheManager.put(bookId, lastModified, parsedText)
+                }
+                Result.success(parsedText)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                logE(TAG, "Failed to get text for book [$bookId]: ${t.message}")
+                Result.failure(t)
             }
-            Result.success(parsedText)
         }
     }
 
@@ -135,20 +145,37 @@ class BookRepositoryImpl @Inject constructor(
                 logI(TAG, "Saved full book [$bookId] text to cache (${accumulatedText.size} items).")
             }
         }
+    }.catch { throwable ->
+        if (throwable is CancellationException) throw throwable
+        logE(TAG, "Failed to progressively load text for book [$bookId]: ${throwable.message}")
+        emit(
+            ParseChunk(
+                items = emptyList(),
+                isFirstChunk = true,
+                isLastChunk = true
+            )
+        )
     }.flowOn(Dispatchers.IO)
 
     override suspend fun getFileFromBook(bookId: Int): Result<File> {
         return withContext(Dispatchers.IO) {
-            val book = getBook(bookId).getOrThrow()
-            val cachedFile = fileProvider.getFileFromBook(book).getOrThrow()
-            if (cachedFile.path.isNotBlank() && cachedFile.path != book.filePath) {
-                runCatching {
-                    database.bookDao.updateBook(
-                        bookMapper.toBookEntity(book.copy(filePath = cachedFile.path))
-                    )
+            try {
+                val book = getBook(bookId).getOrThrow()
+                val cachedFile = fileProvider.getFileFromBook(book).getOrThrow()
+                if (cachedFile.path.isNotBlank() && cachedFile.path != book.filePath) {
+                    runCatching {
+                        database.bookDao.updateBook(
+                            bookMapper.toBookEntity(book.copy(filePath = cachedFile.path))
+                        )
+                    }
                 }
+                Result.success(fileMapper.toFile(cachedFile))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                logE(TAG, "Failed to get file for book [$bookId]: ${t.message}")
+                Result.failure(t)
             }
-            Result.success(fileMapper.toFile(cachedFile))
         }
     }
 

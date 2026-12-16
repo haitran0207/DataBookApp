@@ -39,8 +39,16 @@ data class ConnectState(
     val registerUsername: String = "",
     val registerEmail: String = "",
     val registerPassword: String = "",
+    val registerConfirmPassword: String = "",
     val registerFirstName: String = "",
     val registerLastName: String = "",
+
+    // 2FA Email Verification State
+    val isVerifying: Boolean = false,
+    val pendingUser: String = "",
+    val pendingEmail: String = "",
+    val validateCode: String = "",
+    val resendCooldown: Int = 0,
 
     // UI Status
     val isLoading: Boolean = false,

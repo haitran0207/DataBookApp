@@ -35,6 +35,15 @@
     <string name="read_aloud_bg_music_desc">Play relaxing background music while reading aloud</string>
     <string name="read_aloud_bg_music_volume">Background Music Volume</string>
     <string name="read_aloud_bg_music_track">Alpha Brainwaves - Focus &amp; Memory</string>
+    <string name="read_aloud_bg_music_folder">Music Folder</string>
+    <string name="read_aloud_bg_music_folder_default">Default (Book storage folders)</string>
+    <string name="read_aloud_bg_music_choose_folder">Choose folder</string>
+    <string name="read_aloud_bg_music_reset_folder">Use book storage folders</string>
+    <string name="read_aloud_bg_music_refresh">Refresh MP3 list</string>
+    <string name="read_aloud_bg_music_tracks">Audio Tracks</string>
+    <string name="read_aloud_bg_music_auto_all">Auto (Play all %1$d MP3s)</string>
+    <string name="read_aloud_bg_music_builtin">Alpha Brainwaves - Focus &amp; Memory (Built-in)</string>
+    <string name="read_aloud_bg_music_no_mp3_hint">No .mp3 files found. Put .mp3 files in your book storage folder or choose another folder. Playing built-in track.</string>
     <string name="read_aloud_settings">Read Aloud</string>
 
     <!-- Dialog Labels -->
@@ -600,5 +609,9 @@
     <string name="login_register_sent_code">Registration successful! A verification code has been sent to your email.</string>
     <string name="login_guest_mode_active">Reading in offline guest mode</string>
     <string name="connect_open_login_screen">More Sign-in Options &amp; Social Login</string>
+    <string name="login_oauth_not_configured">%1$s Sign-In is not configured yet (missing Client/App ID).</string>
+    <string name="login_oauth_cancelled">%1$s Sign-In was cancelled.</string>
+    <string name="login_oauth_no_browser">No browser available to open %1$s Sign-In.</string>
+    <string name="login_google_no_credential">No Google account available on this device.</string>
 
 </resources>

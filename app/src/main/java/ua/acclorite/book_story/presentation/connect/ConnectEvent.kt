@@ -17,9 +17,15 @@ sealed class ConnectEvent {
     data class OnRegisterUsernameChange(val value: String) : ConnectEvent()
     data class OnRegisterEmailChange(val value: String) : ConnectEvent()
     data class OnRegisterPasswordChange(val value: String) : ConnectEvent()
+    data class OnRegisterConfirmPasswordChange(val value: String) : ConnectEvent()
     data class OnRegisterFirstNameChange(val value: String) : ConnectEvent()
     data class OnRegisterLastNameChange(val value: String) : ConnectEvent()
     
+    data class OnValidateCodeChange(val value: String) : ConnectEvent()
+    data object OnConfirmValidateCode : ConnectEvent()
+    data object OnResendValidateCode : ConnectEvent()
+    data object OnBackToRegister : ConnectEvent()
+
     data object OnSubmitLogin : ConnectEvent()
     data object OnSubmitRegister : ConnectEvent()
     data object OnDisconnect : ConnectEvent()

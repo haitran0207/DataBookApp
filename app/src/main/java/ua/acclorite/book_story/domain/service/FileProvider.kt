@@ -12,4 +12,5 @@ import ua.acclorite.book_story.domain.model.library.Book
 interface FileProvider {
     fun getFileFromBook(book: Book): Result<CachedFile>
     fun getStorageFiles(): Result<List<CachedFile>>
+    fun hasPersistedBookStorage(): Boolean
 }

@@ -9,7 +9,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import ua.acclorite.book_story.R
 import ua.acclorite.book_story.ui.settings.components.SettingsSubcategory
+import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.ReadAloudBgMusicFolderOption
 import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.ReadAloudBgMusicOption
+import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.ReadAloudBgMusicTrackSelector
 import ua.acclorite.book_story.ui.settings.reader.read_aloud.components.ReadAloudBgMusicVolumeOption
 
 fun LazyListScope.ReadAloudSubcategory(
@@ -30,6 +32,14 @@ fun LazyListScope.ReadAloudSubcategory(
 
         item {
             ReadAloudBgMusicVolumeOption()
+        }
+
+        item {
+            ReadAloudBgMusicFolderOption()
+        }
+
+        item {
+            ReadAloudBgMusicTrackSelector()
         }
     }
 }
