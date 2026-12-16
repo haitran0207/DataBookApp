@@ -5,7 +5,10 @@ import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.util.Log
+import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,10 +27,16 @@ import ua.acclorite.book_story.data.model.file.CachedFile
 import ua.acclorite.book_story.data.model.file.CachedFileCompat
 import ua.acclorite.book_story.data.settings.SettingsManager
 import ua.acclorite.book_story.domain.service.FileProvider
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ReadAloudBgMusicPlayer"
+private const val MAX_CUSTOM_SCAN_DEPTH = 3
+private const val MAX_AUTO_MUSIC_SUBDIR_DEPTH = 2
+private const val MAX_SCAN_DIRS_PER_ROOT = 60
+private const val SCAN_TIME_BUDGET_MS = 4000L
+private val AUTO_MUSIC_DIR_KEYWORDS = listOf("music", "audio", "sound", "ambient", "bgm", "nhac", "nhạc")
 
 data class BgMusicTrack(
     val id: String,
@@ -56,6 +65,12 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
     @Volatile
     private var shouldBePlaying = false
 
+    @Volatile
+    private var hasCompletedInitialScan = false
+
+    @Volatile
+    private var startedWithTempFallback = false
+
     private var currentQueue: List<BgMusicTrack> = emptyList()
     private var currentQueueIndex: Int = 0
 
@@ -71,8 +86,11 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
     init {
         scope.launch {
             settingsManager.initialized.first { it }
-            val scanned = scanTracksInternal()
-            updateCurrentTrackTitleFromSelection(scanned)
+
+            launch {
+                val scanned = scanTracksInternal()
+                handleScanCompleted(scanned)
+            }
 
             launch {
                 settingsManager.readAloudBgMusic.flow.collectLatest { enabled ->
@@ -93,6 +111,7 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
             launch {
                 settingsManager.readAloudBgMusicFolderUri.flow.drop(1).collectLatest {
                     val refreshed = scanTracksInternal()
+                    hasCompletedInitialScan = true
                     playerMutex.withLock {
                         releasePlayerLocked()
                         if (shouldBePlaying && settingsManager.readAloudBgMusic.lastValue) {
@@ -123,7 +142,23 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
     fun refreshTracks() {
         scope.launch {
             val scanned = scanTracksInternal()
-            if (mediaPlayer == null) {
+            handleScanCompleted(scanned)
+        }
+    }
+
+    private suspend fun handleScanCompleted(scanned: List<BgMusicTrack>) {
+        hasCompletedInitialScan = true
+        playerMutex.withLock {
+            if (
+                startedWithTempFallback &&
+                shouldBePlaying &&
+                settingsManager.readAloudBgMusic.lastValue &&
+                settingsManager.readAloudBgMusicTrackUri.lastValue.isBlank() &&
+                scanned.isNotEmpty()
+            ) {
+                startedWithTempFallback = false
+                startPlaybackLocked(scanned)
+            } else if (mediaPlayer == null) {
                 updateCurrentTrackTitleFromSelection(scanned)
             }
         }
@@ -151,13 +186,15 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
 
     private fun startInternal() {
         scope.launch {
-            playerMutex.withLock {
+            val needBackgroundScan = playerMutex.withLock {
                 if (!shouldBePlaying || !settingsManager.readAloudBgMusic.lastValue) {
-                    return@withLock
+                    return@withLock false
                 }
                 if (mediaPlayer == null) {
-                    val scanned = scanTracksInternal()
-                    startPlaybackLocked(scanned)
+                    // Start immediately from cached tracks / direct selection / built-in fallback;
+                    // never block audio startup waiting for directory tree traversal.
+                    startPlaybackLocked(_tracks.value)
+                    !hasCompletedInitialScan && !_isScanning.value
                 } else {
                     try {
                         mediaPlayer?.let { player ->
@@ -167,13 +204,17 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
                                 Log.d(TAG, "Background music resumed successfully")
                             }
                         }
+                        false
                     } catch (e: Exception) {
                         Log.e(TAG, "Failed to resume background music", e)
                         releasePlayerLocked()
-                        val scanned = scanTracksInternal()
-                        startPlaybackLocked(scanned)
+                        startPlaybackLocked(_tracks.value)
+                        !hasCompletedInitialScan && !_isScanning.value
                     }
                 }
+            }
+            if (needBackgroundScan) {
+                refreshTracks()
             }
         }
     }
@@ -207,7 +248,8 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
         _isScanning.value = true
         return try {
             val customFolderUri = settingsManager.readAloudBgMusicFolderUri.lastValue
-            val roots: List<CachedFile> = if (customFolderUri.isNotBlank()) {
+            val isCustomFolder = customFolderUri.isNotBlank()
+            val roots: List<CachedFile> = if (isCustomFolder) {
                 val customRoot = try {
                     CachedFileCompat.fromUri(context, Uri.parse(customFolderUri))
                 } catch (e: Exception) {
@@ -219,39 +261,7 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
                 fileProvider.getStorageFiles().getOrDefault(emptyList())
             }
 
-            val found = mutableListOf<CachedFile>()
-            val seenPaths = mutableSetOf<String>()
-
-            for (root in roots) {
-                if (!root.isDirectory) continue
-                try {
-                    root.walk { file ->
-                        if (!file.isDirectory && file.name.endsWith(".mp3", ignoreCase = true)) {
-                            val key = file.path.ifBlank { file.uri.toString() }.lowercase()
-                            if (seenPaths.add(key)) {
-                                found.add(file)
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Error scanning directory for MP3s: ${root.path}", e)
-                }
-            }
-
-            val tracks = found
-                .sortedBy { it.name.lowercase() }
-                .map { file ->
-                    val folderLabel = file.path.substringBeforeLast('/', "")
-                        .substringAfterLast('/', "")
-                        .ifBlank { context.getString(R.string.read_aloud_bg_music_folder) }
-                    BgMusicTrack(
-                        id = file.uri.toString(),
-                        title = file.name,
-                        subtitle = folderLabel,
-                        uriString = file.uri.toString()
-                    )
-                }
-
+            val tracks = collectMp3TracksFast(roots, isCustomFolder)
             _tracks.value = tracks
             tracks
         } catch (e: Exception) {
@@ -260,6 +270,163 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
         } finally {
             _isScanning.value = false
         }
+    }
+
+    private fun collectMp3TracksFast(roots: List<CachedFile>, isCustomFolder: Boolean): List<BgMusicTrack> {
+        val deadlineMs = SystemClock.elapsedRealtime() + SCAN_TIME_BUDGET_MS
+        val seenKeys = mutableSetOf<String>()
+        val results = mutableListOf<BgMusicTrack>()
+        val fallbackLabel = context.getString(R.string.read_aloud_bg_music_folder)
+
+        fun addTrack(name: String, folderLabel: String, uriString: String, dedupeKey: String) {
+            if (seenKeys.add(dedupeKey.lowercase())) {
+                results.add(
+                    BgMusicTrack(
+                        id = uriString,
+                        title = name,
+                        subtitle = folderLabel.ifBlank { fallbackLabel },
+                        uriString = uriString
+                    )
+                )
+            }
+        }
+
+        fun isMusicLikeFolder(name: String): Boolean {
+            val lower = name.lowercase()
+            return AUTO_MUSIC_DIR_KEYWORDS.any { lower.contains(it) }
+        }
+
+        fun shouldEnterSubdir(dirName: String, currentDepth: Int): Boolean {
+            if (dirName.equals("Android", ignoreCase = true) || dirName.startsWith(".")) return false
+            return if (isCustomFolder) {
+                currentDepth < MAX_CUSTOM_SCAN_DEPTH
+            } else {
+                // In shared book storage roots, avoid crawling deep multi-thousand-file ebook trees;
+                // inspect depth 0 and enter music/audio subdirectories only.
+                currentDepth < MAX_AUTO_MUSIC_SUBDIR_DEPTH && isMusicLikeFolder(dirName)
+            }
+        }
+
+        fun scanPosixDir(dir: File) {
+            val queue = ArrayDeque<Pair<File, Int>>()
+            queue.addLast(dir to 0)
+            var visited = 0
+            while (queue.isNotEmpty() && visited < MAX_SCAN_DIRS_PER_ROOT && SystemClock.elapsedRealtime() < deadlineMs) {
+                val (current, depth) = queue.removeFirst()
+                visited++
+                val children = current.listFiles() ?: continue
+                val folderLabel = current.name
+                for (child in children) {
+                    val name = child.name
+                    if (name.startsWith(".")) continue
+                    if (child.isDirectory) {
+                        if (shouldEnterSubdir(name, depth)) {
+                            queue.addLast(child to (depth + 1))
+                        }
+                    } else if (name.endsWith(".mp3", ignoreCase = true)) {
+                        addTrack(
+                            name = name,
+                            folderLabel = folderLabel,
+                            uriString = Uri.fromFile(child).toString(),
+                            dedupeKey = child.absolutePath
+                        )
+                    }
+                }
+            }
+        }
+
+        fun scanSafTree(rootUri: Uri, rootLabel: String) {
+            val rootDocId = try {
+                if (DocumentsContract.isDocumentUri(context, rootUri)) {
+                    DocumentsContract.getDocumentId(rootUri)
+                } else {
+                    DocumentsContract.getTreeDocumentId(rootUri)
+                }
+            } catch (_: Exception) {
+                null
+            }
+
+            if (rootDocId != null && DocumentsContract.isTreeUri(rootUri)) {
+                val projection = arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                )
+                val queue = ArrayDeque<Triple<String, String, Int>>()
+                queue.addLast(Triple(rootDocId, rootLabel, 0))
+                var visited = 0
+
+                while (queue.isNotEmpty() && visited < MAX_SCAN_DIRS_PER_ROOT && SystemClock.elapsedRealtime() < deadlineMs) {
+                    val (docId, folderLabel, depth) = queue.removeFirst()
+                    visited++
+                    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, docId)
+                    try {
+                        context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                            val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                            val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                            val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                            while (cursor.moveToNext() && SystemClock.elapsedRealtime() < deadlineMs) {
+                                val childId = if (idCol >= 0) cursor.getString(idCol) else null
+                                val childName = if (nameCol >= 0) cursor.getString(nameCol) else null
+                                if (childId.isNullOrBlank() || childName.isNullOrBlank()) continue
+                                if (childName.startsWith(".")) continue
+                                val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
+                                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                    if (shouldEnterSubdir(childName, depth)) {
+                                        queue.addLast(Triple(childId, childName, depth + 1))
+                                    }
+                                } else if (childName.endsWith(".mp3", ignoreCase = true)) {
+                                    val childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childId)
+                                    addTrack(
+                                        name = childName,
+                                        folderLabel = folderLabel,
+                                        uriString = childUri.toString(),
+                                        dedupeKey = "$childId|$childName"
+                                    )
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Fast SAF query failed for $docId", e)
+                    }
+                }
+                return
+            }
+
+            // Fallback for non-tree document URIs
+            val doc = DocumentFile.fromTreeUri(context, rootUri) ?: DocumentFile.fromSingleUri(context, rootUri)
+            val children = try {
+                doc?.listFiles().orEmpty()
+            } catch (_: Exception) {
+                emptyArray()
+            }
+            for (child in children) {
+                val childName = child.name ?: continue
+                if (!child.isDirectory && childName.endsWith(".mp3", ignoreCase = true)) {
+                    addTrack(
+                        name = childName,
+                        folderLabel = rootLabel,
+                        uriString = child.uri.toString(),
+                        dedupeKey = child.uri.toString()
+                    )
+                }
+            }
+        }
+
+        for (root in roots) {
+            if (SystemClock.elapsedRealtime() >= deadlineMs) break
+            if (!root.isDirectory) continue
+            val directPath = (if (root.uri.scheme == "file") root.uri.path else null) ?: root.path
+            val directDir = if (directPath.isNotBlank()) File(directPath) else null
+            if (directDir != null && directDir.isDirectory && directDir.canRead()) {
+                scanPosixDir(directDir)
+            } else {
+                val label = root.name.ifBlank { fallbackLabel }
+                scanSafTree(root.uri, label)
+            }
+        }
+
+        return results.sortedBy { it.title.lowercase() }
     }
 
     private fun builtInTrack(): BgMusicTrack = BgMusicTrack(
@@ -311,6 +478,8 @@ class ReadAloudBackgroundMusicPlayer @Inject constructor(
     }
 
     private fun startPlaybackLocked(availableTracks: List<BgMusicTrack>) {
+        val selectedTrackId = settingsManager.readAloudBgMusicTrackUri.lastValue
+        startedWithTempFallback = selectedTrackId.isBlank() && availableTracks.isEmpty() && !hasCompletedInitialScan
         currentQueue = resolveQueue(availableTracks)
         currentQueueIndex = 0
         if (prepareAndStartAtLocked(0)) {
