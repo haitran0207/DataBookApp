@@ -4,15 +4,16 @@
 
 | Action / Build Type | Command | Output Path |
 | :--- | :--- | :--- |
-| **Build Debug APK (For Testing)** | `./gradlew assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` |
-| **Build Release-Debug APK** | `./gradlew assembleReleaseDebug` | `app/build/outputs/apk/releaseDebug/app-release-debug.apk` |
-| **Build Release APK (Unsigned)** | `./gradlew assembleRelease` | `app/build/outputs/apk/release/app-release-unsigned.apk` |
-| **Clean & Rebuild Debug APK** | `./gradlew clean assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` |
-| **Install APK to Connected Phone** | `adb install app/build/outputs/apk/debug/app-debug.apk` | N/A |
+| **Build Prod Debug APK (For Testing)** | `./gradlew assembleProdDebug` | `app/build/outputs/apk/prod/debug/bookstory-v<ver>-prod-debug.apk` |
+| **Build Dev-MacOS Debug APK** | `./gradlew assembleDev-macosDebug` | `app/build/outputs/apk/dev-macos/debug/bookstory-v<ver>-dev-macos-debug.apk` |
+| **Build Prod Release-Debug APK** | `./gradlew assembleProdRelease-debug` | `app/build/outputs/apk/prod/release-debug/bookstory-v<ver>-prod-release-debug.apk` |
+| **Build Prod Release APK** | `./gradlew assembleProdRelease` | `app/build/outputs/apk/prod/release/bookstory-v<ver>-prod-release.apk` |
+| **Clean & Rebuild Prod Debug APK** | `./gradlew clean assembleProdDebug` | `app/build/outputs/apk/prod/debug/bookstory-v<ver>-prod-debug.apk` |
+| **Install APK to Connected Phone** | `adb install -r app/build/outputs/apk/prod/debug/bookstory-v<ver>-prod-debug.apk` | N/A |
 
 ### Quick Start Command (One-liner)
 ```bash
-cd /Users/macos/private/SourceCode/book-story && ./gradlew assembleDebug
+cd /Users/macos/private/SourceCode/DataBookApp && ANDROID_HOME=/usr/local/share/android-commandlinetools ./gradlew assembleProdDebug --offline
 ```
 
 ---
@@ -41,14 +42,14 @@ cd /Users/macos/private/SourceCode/book-story && ./gradlew assembleDebug
 ### 1. Clone the Repository
 ```bash
 cd /Users/macos/private/SourceCode
-git clone https://github.com/Acclorite/book-story.git
-cd book-story
+git clone https://github.com/haitran0207/DataBookApp.git
+cd DataBookApp
 ```
 
 ### 2. Open in Android Studio
 1. Launch Android Studio
 2. Select "Open an Existing Project"
-3. Navigate to `/Users/macos/private/SourceCode/book-story`
+3. Navigate to `/Users/macos/private/SourceCode/DataBookApp`
 4. Click "Open"
 
 ### 3. Sync Gradle
@@ -94,7 +95,7 @@ If prompted:
 
 #### Navigate to Project Directory
 ```bash
-cd /Users/macos/private/SourceCode/book-story
+cd /Users/macos/private/SourceCode/DataBookApp
 ```
 
 #### Debug Build
@@ -102,26 +103,26 @@ cd /Users/macos/private/SourceCode/book-story
 # Make gradlew executable (first time only)
 chmod +x gradlew
 
-# Build debug APK
-./gradlew assembleDebug
+# Build prod debug APK (or dev-macos / dev-ubuntu)
+./gradlew assembleProdDebug
 
-# Output: app/build/outputs/apk/debug/app-debug.apk
+# Output: app/build/outputs/apk/prod/debug/bookstory-v<ver>-prod-debug.apk
 ```
 
-#### Release Debug Build (Unsigned)
+#### Release Debug Build
 ```bash
-# Build release-debug variant (debug signed, release optimizations)
-./gradlew assembleReleaseDebug
+# Build release-debug variant (debug signed, R8 optimizations, .release.debug suffix)
+./gradlew assembleProdRelease-debug
 
-# Output: app/build/outputs/apk/releaseDebug/app-release-debug.apk
+# Output: app/build/outputs/apk/prod/release-debug/bookstory-v<ver>-prod-release-debug.apk
 ```
 
-#### Release Build (Needs signing)
+#### Release Build (Currently signed with debug keystore in app/build.gradle.kts)
 ```bash
-# Build unsigned release APK
-./gradlew assembleRelease
+# Build release APK (currently uses signingConfigs.getByName("debug") + R8 fullMode)
+./gradlew assembleProdRelease
 
-# Output: app/build/outputs/apk/release/app-release-unsigned.apk
+# Output: app/build/outputs/apk/prod/release/bookstory-v<ver>-prod-release.apk
 ```
 
 #### Clean Build
@@ -181,9 +182,19 @@ The app supports multiple environment profiles/flavors to connect to different b
 
 | Flavor / Profile | Default Backend URL | Override Property / Env Var | Build Task Example |
 | :--- | :--- | :--- | :--- |
-| `dev` | `http://172.20.2.76:8082/data-api` | `DEV_SERVER_URL` | `./gradlew assembleDevDebug` |
+| `dev-macos` | `https://naiah.io.vn/data-api` | `DEV_SERVER_URL` | `./gradlew assembleDev-macosDebug` |
 | `dev-ubuntu` | `http://192.168.1.21:8083/data-api` | `DEV_UBUNTU_SERVER_URL` / `DEV_UBUNTU_URL` | `./gradlew assembleDev-ubuntuDebug` |
 | `prod` | `https://naiah.io.vn/data-api` | `PROD_SERVER_URL` / `SERVER_URL` | `./gradlew assembleProdRelease` |
+
+### OAuth2 BuildConfig Properties (Social Login)
+`app/build.gradle.kts` also reads optional OAuth2 client/app IDs from Gradle properties or environment variables (default `""` if unset):
+- `GOOGLE_WEB_CLIENT_ID`
+- `FACEBOOK_APP_ID`
+- `GITHUB_CLIENT_ID`
+
+```bash
+./gradlew assembleProdRelease -PGOOGLE_WEB_CLIENT_ID="..." -PGITHUB_CLIENT_ID="..." -PFACEBOOK_APP_ID="..."
+```
 
 ### Building with `dev-ubuntu` Profile
 ```bash
@@ -368,7 +379,12 @@ sdk.dir=/Users/macos/Library/Android/sdk
 #### "Insufficient memory"
 **Solution**: Increase Gradle memory in `gradle.properties`:
 ```properties
-org.gradle.jvmargs=-Xmx4096m -XX:MaxPermSize=512m
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+org.gradle.configuration-cache=true
+android.enableR8.fullMode=true
 ```
 
 ### Installation Errors
@@ -390,17 +406,16 @@ adb uninstall ua.acclorite.book_story.debug
 
 ## APK Locations
 
-After building, APKs are located at:
+After building, APKs are located under flavor/buildType folders:
 
 ```
-app/build/outputs/apk/
+app/build/outputs/apk/<flavor>/
 ├── debug/
-│   └── app-debug.apk                    # Debug build
-├── releaseDebug/
-│   └── app-release-debug.apk            # Release-debug build
+│   └── bookstory-v<versionName>-<flavor>-debug.apk
+├── release-debug/
+│   └── bookstory-v<versionName>-<flavor>-release-debug.apk
 └── release/
-    └── app-release.apk                  # Release build (signed)
-    └── app-release-unsigned.apk         # Release build (unsigned)
+    └── bookstory-v<versionName>-<flavor>-release.apk
 ```
 
 ## Optimizing Build Performance

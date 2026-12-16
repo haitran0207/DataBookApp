@@ -6,17 +6,17 @@
 - **Package Name**: `ua.acclorite.book_story`
 - **Min SDK**: 26 (Android 8.0)
 - **Target SDK**: 36
-- **Version**: 1.8.0 (versionCode 14)
-- **Total Kotlin Files**: 558
+- **Version**: 1.8.0+ (dynamic `versionName` / `versionCode` via git commit count & dirty state in `app/build.gradle.kts`)
+- **Total Kotlin Files**: 618 (under `app/src`)
 - **Build System**: Gradle with Kotlin DSL
 - **Architecture**: Clean Architecture (Domain, Data, Presentation layers)
 
 ## Key Technologies
 - **UI Framework**: Jetpack Compose
 - **Dependency Injection**: Dagger Hilt
-- **Database**: Room
+- **Database**: Room (Schema v17)
 - **Language**: Kotlin
-- **Build Tool**: Gradle 8.11.1
+- **Build Tool**: Gradle 8.13
 - **Kotlin Version**: 2.2.0
 
 ## Project Structure
@@ -37,6 +37,8 @@ Handles data operations, storage, and parsing.
 
 #### Key Subdirectories:
 
+**`cache/`** - Two-tier reader text caching (`BookTextCacheManager`: L1 `LruCache` + L2 GZIP JSON)
+
 **`converter/`** - Data type converters for Room database
 
 **`di/`** - Dependency injection modules
@@ -44,6 +46,7 @@ Handles data operations, storage, and parsing.
 **`local/`** - Local data sources
 - `data_store/` - DataStore preferences
 - `dto/` - Data Transfer Objects
+- `preferences/` - SharedPreferences (`ConnectPreferences` for auth session, guest mode, server URL)
 - `room/` - Room database entities and DAOs
 
 **`mapper/`** - Entity to domain model mappers
@@ -60,11 +63,15 @@ Handles data operations, storage, and parsing.
 - `cover/` - Book cover extraction
 - `document/` - Document parsing (EPUB, PDF, etc.)
 - `file/` - File parsing utilities
+- `math/` - LaTeX/math expression rendering
+- `mobi/` - MOBI/AZW/AZW3/PRC parsing
 - `text/` - Text parsing and processing
+
+**`remote/`** - Enterprise Cloud API & OAuth2 (`DataEngineerApiClient`, `OAuth2Manager`, `RemoteModels`)
 
 **`repository/`** - Repository implementations
 
-**`service/`** - Background services
+**`service/`** - Background services (`ReadAloudService`, `ReadAloudBackgroundMusicPlayer`, `ReadAloudNotificationManager`, `TextToSpeechServiceImpl`, `VietnamesePronunciationHelper`, `FileProviderImpl`)
 
 **`settings/`** - Settings management
 - `model/` - Settings models
@@ -91,6 +98,7 @@ Business logic and use cases.
 - `file_system/` - File system operations
 - `history/` - Reading history tracking
 - `permission/` - Permission handling
+- `reader/` - Read Aloud & reader chapter/TTS use cases
 - `settings/` - Settings operations
 
 ### 4. Presentation Layer (`/presentation`)
@@ -101,6 +109,7 @@ ViewModels and screen state management.
 - **`book_info/`** - Book details and information
 - **`browse/`** - File browser for adding books
   - `model/` - Browse screen models
+- **`connect/`** - DataEngineer Cloud login, registration, 2FA verification, and remote catalog
 - **`crash/`** - Crash report screen
 - **`credits/`** - Credits screen
 - **`history/`** - Reading history screen
@@ -109,6 +118,7 @@ ViewModels and screen state management.
   - `model/` - Library models
 - **`license_info/`** - Individual license information
 - **`licenses/`** - Open source licenses
+- **`login/`** - Startup/Auth screen (Local/Register/2FA, OAuth2 Google/Facebook/GitHub, Skip & Read Offline)
 - **`main/`** - Main activity
 - **`navigator/`** - Navigation logic
 - **`reader/`** - Book reader screen
@@ -128,6 +138,10 @@ Jetpack Compose UI components and screens.
 **`book_info/`** - Book information UI
 
 **`browse/`** - Browse screen UI
+
+**`connect/`** - DataEngineer Cloud auth & remote catalog UI (`ConnectAuthCard`, `ConnectUserProfileCard`, `ConnectBookItem`, etc.)
+
+**`login/`** - Login/Auth UI (`LoginContent`, `LoginEffects`, `LoginSocialButtons`, `LoginSkipButton`)
 
 **`common/`** - Shared UI components
 - `components/` - Reusable UI components
@@ -202,6 +216,7 @@ Jetpack Compose UI components and screens.
 - `misc/` - Miscellaneous reader options
 - `padding/` - Text padding settings
 - `progress/` - Progress bar settings
+- `read_aloud/` - Read Aloud & background music folder/track settings
 - `reading_mode/` - Reading mode options
 - `reading_speed/` - Speed reading features
 - `system/` - System-level options
@@ -217,7 +232,7 @@ Jetpack Compose UI components and screens.
 ## Key Features
 
 ### Reading Features
-1. **Multiple Format Support**: EPUB, PDF, FB2, TXT, ZIP, HTML, HTM
+1. **Multiple Format Support**: EPUB, MOBI, AZW, AZW3, PRC, PDF, FB2, TXT, HTML, HTM, MD
 2. **Customizable Reader**: 
    - Font size, family, and style
    - Text alignment and spacing
@@ -254,12 +269,12 @@ Jetpack Compose UI components and screens.
 
 ## Database Schema
 
-The app uses Room database with schema version 16. Schema files are located in:
+The app uses Room database with schema version 17 (`BookEntity.tags` added in v17). Schema files are located in:
 ```
 app/schemas/ua.acclorite.book_story.data.local.room.BookDatabase/
 ```
 
-Versions: 1 through 16 (migration history preserved)
+Versions: 1 through 17 (migration history preserved)
 
 ## Resource Files
 
@@ -301,9 +316,15 @@ Supports 25+ languages with string translations in:
 - Lifecycle Runtime: 2.9.4
 - Activity Compose: 1.11.0
 - Compose Foundation: 1.9.3
-- Room: 2.6.1
+- Compose Material3: 1.5.0-alpha06
+- Room: 2.7.2
 - Hilt: 2.57.2
-- AboutLibraries: 11.1.3
+- AboutLibraries: 11.4.0 (plugin 11.1.3)
+- Credentials (`androidx.credentials` + Play Services Auth): 1.6.0
+- Google Identity (`googleid`): 1.1.1
+- Chrome Custom Tabs (`androidx.browser`): 1.10.0
+- JLaTeXMath Android: 0.2.0
+- Kotlinx Serialization JSON: 1.9.0
 
 ### Gradle Files
 - **`build.gradle.kts`** (root) - Project-level configuration
@@ -360,5 +381,5 @@ GPL-3.0-only
 
 ---
 
-**Last Updated**: 2026-08-06
-**Total Files Indexed**: 558 Kotlin files across all modules
+**Last Updated**: 2026-12-16
+**Total Files Indexed**: 618 Kotlin files under `app/src`

@@ -88,6 +88,46 @@ class ConnectModel @Inject constructor(
                 fetchRemoteBooks()
             }
         }
+
+        viewModelScope.launch {
+            connectPreferences.serverUrlFlow.collect { url ->
+                _state.update { it.copy(serverUrl = url) }
+            }
+        }
+
+        viewModelScope.launch {
+            connectPreferences.isLoggedInFlow.collect { loggedIn ->
+                if (loggedIn && !_state.value.isLoggedIn) {
+                    _state.update {
+                        it.copy(
+                            isLoggedIn = true,
+                            username = connectPreferences.getUsername(),
+                            email = connectPreferences.getEmail(),
+                            fullName = connectPreferences.getFullName(),
+                            userId = connectPreferences.getUserId(),
+                            avatarUrl = connectPreferences.getAvatarUrl(),
+                            authProvider = connectPreferences.getAuthProvider(),
+                            isVerifying = false
+                        )
+                    }
+                    fetchRemoteBooks()
+                } else if (!loggedIn && _state.value.isLoggedIn) {
+                    _state.update {
+                        it.copy(
+                            isLoggedIn = false,
+                            username = null,
+                            email = null,
+                            fullName = null,
+                            userId = null,
+                            avatarUrl = null,
+                            authProvider = null,
+                            remoteBooks = emptyList(),
+                            downloadingBookIds = emptySet()
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun onEvent(event: ConnectEvent) {
@@ -184,7 +224,7 @@ class ConnectModel @Inject constructor(
     private suspend fun performLogin() {
         val current = _state.value
         val usernameOrEmail = current.loginUsernameOrEmail.trim()
-        val password = current.loginPassword.trim()
+        val password = current.loginPassword
 
         if (usernameOrEmail.isBlank() || password.isBlank()) {
             _effects.emit(ConnectEffect.ShowToast(application.getString(R.string.connect_error_empty_credentials)))
@@ -200,9 +240,14 @@ class ConnectModel @Inject constructor(
 
         result.fold(
             onSuccess = { authDto ->
-                val token = authDto.token ?: ""
+                val token = authDto.token
+                if (token.isNullOrBlank()) {
+                    _state.update { it.copy(isLoading = false) }
+                    _effects.emit(ConnectEffect.ShowToast("Login failed: Missing authentication token"))
+                    return@fold
+                }
                 val user = authDto.user
-                val userId = user?.userId
+                val userId = user?.id ?: user?.userId
                 val username = user?.username ?: usernameOrEmail
                 val email = user?.email
                 val firstName = user?.firstName
@@ -226,6 +271,7 @@ class ConnectModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         isLoggedIn = true,
+                        isVerifying = false,
                         username = username,
                         email = email,
                         fullName = connectPreferences.getFullName(),

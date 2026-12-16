@@ -14,7 +14,16 @@
 - Root navigation setup
 - Compose theme application
 
-### 3. Reader Implementation
+### 3. Authentication, Onboarding & Cloud Sync (`DataEngineer`)
+- **Startup & Auth Routing (`MainActivity.kt`, `StartScreen.kt`)**:
+  - `MainActivity` resolves initial route: `launchedWithOAuthCallback -> LoginScreen`, `showStartScreen -> StartScreen`, `!isLoggedIn && !isGuestMode -> LoginScreen`, else `LibraryScreen`.
+  - Finishing `StartScreen` routes to `LoginScreen` when neither logged in nor in guest mode.
+- **Login & OAuth2 (`presentation/login/`, `ui/login/`, `data/remote/OAuth2Manager.kt`)**:
+  - Local login, registration + 8-character email verification, **Skip & Read Offline** (`isGuestMode`), and real OAuth2 flows (Google Credential Manager; Facebook & GitHub Chrome Custom Tabs + `bookstory://oauth2/callback`).
+- **Connect Tab (`presentation/connect/`, `ui/connect/`, `data/remote/DataEngineerApiClient.kt`, `ConnectPreferences.kt`)**:
+  - Mirrors login/register/2FA verification, syncs session via `ConnectPreferences.isLoggedInFlow`, browses & downloads remote books into Room.
+
+### 4. Reader Implementation
 
 #### Reader ViewModel (State Management)
 **Location**: `app/src/main/java/ua/acclorite/book_story/presentation/reader/`
@@ -32,7 +41,8 @@ Key components:
 - **`ReaderScaffold.kt`** - Main reader scaffold
 - **`ReaderContent.kt`** - Content rendering
 - **`ReaderLayout.kt`** - Layout management
-- **`ReaderLayoutText.kt`** - Text rendering
+- **`ReaderLayoutText.kt`** & **`ReaderLayoutTextFormula.kt`** - Text and LaTeX formula rendering
+- **`ReaderReadAloudControls.kt`** - Floating Read-Aloud media & background music controls
 - **`ReaderTopBar.kt`** - Top app bar
 - **`ReaderBottomBar.kt`** - Bottom controls
 - **`ReaderBottomSheet.kt`** - Settings bottom sheet
@@ -64,10 +74,13 @@ Operations for file handling and access.
 
 ### 5. Data Layer
 
-#### Repositories
-**Location**: `app/src/main/java/ua/acclorite/book_story/data/repository/`
+#### Read-Aloud & Background Music Services
+**Location**: `app/src/main/java/ua/acclorite/book_story/data/service/`
+- `ReadAloudService.kt`, `ReadAloudBackgroundMusicPlayer.kt` (immediate playback + bounded fast `DocumentsContract` / POSIX scanner), `TextToSpeechServiceImpl.kt`, `VietnamesePronunciationHelper.kt`, `FileProviderImpl.kt`.
 
-Repository implementations for data access.
+#### Repositories & Cache
+**Location**: `app/src/main/java/ua/acclorite/book_story/data/repository/` & `data/cache/`
+- `BookRepositoryImpl` (missing-file guards in `getText`, `getTextProgressive`, `getFileFromBook`) & `BookTextCacheManager`.
 
 #### Parsers
 **Location**: `app/src/main/java/ua/acclorite/book_story/data/parser/`
@@ -76,11 +89,12 @@ Book format parsers:
 - **`document/`** - Document parsing (EPUB, PDF, FB2, etc.)
 - **`text/`** - Text extraction and processing
 - **`cover/`** - Cover image extraction
+- **`mobi/`** & **`math/`** - MOBI/AZW/AZW3/PRC and LaTeX math formula parsers
 
 #### Room Database
 **Location**: `app/src/main/java/ua/acclorite/book_story/data/local/room/`
 
-Database entities and DAOs.
+Database entities and DAOs (Schema v17).
 
 ## Architecture Flow
 
@@ -119,12 +133,12 @@ viewModelScope.launch {
     // State update
     _state.update { it.copy(newValue) }
     
-    // Or effect for one-time events
-    _effect.send(ReaderEffect.SomeEffect)
+    // Or effect for one-time events (MutableSharedFlow)
+    _effects.emit(ReaderEffect.SomeEffect)
 }
 
-// 4. UI observes state changes
-val state by viewModel.state.collectAsState()
+// 4. UI observes state changes lifecycle-safely
+val state by viewModel.state.collectAsStateWithLifecycle()
 ```
 
 ## Common Tasks Navigation
@@ -253,19 +267,21 @@ Vector drawables and icons.
 
 ## Build & Run
 
-### Debug Build
+### Prod Debug Build
 ```bash
-./gradlew assembleDebug
+./gradlew assembleProdDebug
 ```
 
-### Release Build
+### Prod Release Build
 ```bash
-./gradlew assembleRelease
+./gradlew assembleProdRelease
 ```
+
+*(Other `env` flavors: `dev-macos`, `dev-ubuntu`. Optional OAuth2 build params: `-PGOOGLE_WEB_CLIENT_ID=... -PGITHUB_CLIENT_ID=... -PFACEBOOK_APP_ID=...`.)*
 
 ### Install on Device
 ```bash
-./gradlew installDebug
+adb install -r app/build/outputs/apk/prod/debug/bookstory-v<ver>-prod-debug.apk
 ```
 
 ### Run Tests
@@ -279,7 +295,7 @@ Vector drawables and icons.
 - **Formatting**: Follow Kotlin conventions
 - **Compose**: Use Material 3 components
 - **State**: Use StateFlow for state management
-- **Effects**: Use Channel for one-time events
+- **Effects**: Use `MutableSharedFlow` + `emit(...)` (consumed via `collectLatest`) for one-time events
 - **Coroutines**: Use viewModelScope for ViewModel operations
 
 ## Common Patterns
@@ -296,11 +312,11 @@ _state.update { currentState ->
 ### Effect Pattern (One-time Events)
 ```kotlin
 // ViewModel
-_effect.send(ReaderEffect.ShowToast("Message"))
+_effects.emit(ReaderEffect.ShowToast("Message"))
 
 // UI
-LaunchedEffect(Unit) {
-    viewModel.effect.collect { effect ->
+LaunchedEffect(effects) {
+    effects.collectLatest { effect ->
         when (effect) {
             is ReaderEffect.ShowToast -> {
                 // Show toast

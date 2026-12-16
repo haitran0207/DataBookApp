@@ -31,7 +31,8 @@ data class ReaderState(
     val checkpoints: List<Checkpoint>,     // Saved positions
     val lockMenu: Boolean,                 // Prevent menu interactions
     val bottomSheet: BottomSheet?,         // Active bottom sheet
-    val drawer: Drawer?                    // Active drawer
+    val drawer: Drawer?,                   // Active drawer
+    val readAloudState: ReadAloudState     // TTS & background music state
 )
 ```
 
@@ -56,6 +57,9 @@ User actions that trigger state changes:
 - `OnDismissDrawer` - Close drawer
 - `OnNavigateBack` - Back navigation
 - `OnNavigateToBookInfo` - Go to book details
+- `OnStartReadAloud`, `OnPauseReadAloud`, `OnResumeReadAloud`, `OnStopReadAloud` - Read-Aloud playback lifecycle
+- `OnChangeReadAloudSpeed`, `OnChangeReadAloudPitch` - Speech rate & pitch
+- `OnPreviousReadAloudParagraph`, `OnNextReadAloudParagraph` - Paragraph navigation
 
 #### ReaderEffect.kt
 One-time events (side effects):
@@ -208,33 +212,14 @@ Main composable function that sets up the reader UI.
 ### 3. Domain Models
 
 #### ReaderText (domain/model/reader/)
-Represents parsed book content:
-```kotlin
-sealed class ReaderText {
-    data class Chapter(
-        val title: String,
-        val index: Int
-    ) : ReaderText()
-    
-    data class Paragraph(
-        val text: String
-    ) : ReaderText()
-    
-    data class Image(
-        val uri: Uri
-    ) : ReaderText()
-    
-    // Other text types
-}
-```
+Represents parsed book content (including `Text(line: AnnotatedString)`, `Separator`, `Image(imageBitmap: ImageBitmap, description: String?)`, `Formula(imageBitmap: ImageBitmap, latex: String)`, and `Chapter(id: UUID, title: String, nested: Boolean)`), loaded via `GetTextUseCase.getProgressive()` with `BookTextCacheManager` (L1/L2 GZIP cache) and protected by `BookRepositoryImpl` missing-file `try/catch` guards.
 
 #### Checkpoint (presentation/reader/model/)
 Saved reading positions:
 ```kotlin
 data class Checkpoint(
     val index: Int,           // Item index
-    val offset: Int,          // Scroll offset
-    val chapter: Chapter?     // Associated chapter
+    val offset: Int           // Scroll offset
 )
 ```
 
@@ -358,12 +343,26 @@ Current chapter updated in state
 - Screen orientation
 - System UI visibility
 
+#### Read Aloud Settings (`ui/settings/reader/read_aloud/`)
+- Toggle background music (`read_aloud_bg_music`) & volume (`read_aloud_bg_music_volume`)
+- Custom music folder SAF picker (`ReadAloudBgMusicFolderOption` -> `read_aloud_bg_music_folder_uri`, `read_aloud_bg_music_owned_uri`)
+- Track selector (`ReadAloudBgMusicTrackSelector` -> `read_aloud_bg_music_track_uri`, Auto all / specific `.mp3` / built-in track)
+
 #### Translator Settings (`ui/settings/reader/translator/`)
 - Translation service
 - Source/target languages
 - Translation display
 
-## Adding New Reader Features
+## Implemented Read Aloud & Background Music Subsystem
+
+Read Aloud is implemented end-to-end across:
+- **TTS & Vietnamese Pronunciation (`data/service/`):** `TextToSpeechServiceImpl`, `VietnamesePronunciationHelper`, `ReadAloudService` (Foreground MediaSession, audio focus, call/ringtone `OnModeChangedListener`), and `ReadAloudNotificationManager`.
+- **Background Music Player (`ReadAloudBackgroundMusicPlayer.kt`):**
+  - Starts playback immediately from cached tracks / direct URI / built-in `R.raw.read_aloud_bg_music` without blocking on directory scans, and upgrades seamlessly when background scan completes.
+  - Uses bounded fast `DocumentsContract` / POSIX directory scanning (`collectMp3TracksFast` with `MAX_CUSTOM_SCAN_DEPTH = 3`, `MAX_AUTO_MUSIC_SUBDIR_DEPTH = 2`, `MAX_SCAN_DIRS_PER_ROOT = 60`, `SCAN_TIME_BUDGET_MS = 4000L`) so large book directories never stall playback startup.
+- **UI Controls (`ui/reader/ReaderReadAloudControls.kt`):** Play/Pause/Stop/Prev/Next, speed (default `1.75f`), pitch, and direct access to background music toggle/volume/folder/track dialog.
+
+*(Historical design tutorial notes preserved below for reference on how reader extensions were prototyped.)*
 
 ### Example: Adding Read Aloud Feature
 
